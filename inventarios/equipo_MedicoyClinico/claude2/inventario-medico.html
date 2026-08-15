@@ -1,0 +1,2413 @@
+<!DOCTYPE html>
+<!--
+  ============================================================================
+  SISTEMA DE CONTROL DE INVENTARIOS - MOBILIARIO MÉDICO Y CLÍNICO
+  ============================================================================
+  INSTRUCCIONES DE USO:
+  1. Guarda este archivo como "inventario-medico.html".
+  2. Ábrelo directamente en cualquier navegador moderno (Chrome, Edge, Firefox).
+  3. No requiere servidor, conexión a internet ni instalación de nada.
+  4. La primera vez que se abre, se cargan datos de demostración (12 productos,
+     6 categorías, 4 proveedores y 15 movimientos) automáticamente.
+  5. Todos los datos se guardan en el almacenamiento local del navegador
+     (localStorage, clave "medInventoryDB"). Si borras el caché del navegador
+     o usas modo incógnito, los datos no persistirán.
+  6. Puedes exportar/importar tus datos en formato JSON desde "Reportes" o
+     desde el pie de página, y restablecer los datos de demostración en
+     cualquier momento con el botón correspondiente en el pie de página.
+  7. Atajos de teclado disponibles: N = nuevo producto, M = nuevo movimiento,
+     Ctrl+F = enfocar buscador, Esc = cerrar modales.
+  ============================================================================
+-->
+<html lang="es-MX">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MedStock · Control de Inventarios Médicos</title>
+<style>
+/* ============================================================
+   ========== VARIABLES Y RESET ==========
+   ============================================================ */
+:root{
+  --azul-oscuro:#1a5276;
+  --azul-medio:#2e86c1;
+  --azul-claro:#eaf4fb;
+  --verde:#27ae60;
+  --verde-oscuro:#1e8449;
+  --rojo:#e74c3c;
+  --rojo-oscuro:#c0392b;
+  --amarillo:#f1c40f;
+  --amarillo-oscuro:#b7950b;
+  --blanco:#ffffff;
+  --gris-50:#f7f9fa;
+  --gris-100:#eef1f3;
+  --gris-200:#dde3e7;
+  --gris-300:#c3cdd4;
+  --gris-500:#8492a0;
+  --gris-700:#526271;
+  --gris-900:#2c3a47;
+  --sombra-sm:0 1px 3px rgba(26,82,118,.08), 0 1px 2px rgba(26,82,118,.06);
+  --sombra-md:0 4px 12px rgba(26,82,118,.10), 0 2px 4px rgba(26,82,118,.06);
+  --sombra-lg:0 10px 30px rgba(26,82,118,.16);
+  --radio:10px;
+  --radio-sm:8px;
+  --sidebar-w:250px;
+  --topbar-h:64px;
+  --fuente:'Segoe UI','Roboto',system-ui,-apple-system,sans-serif;
+  --bg:var(--gris-50);
+  --bg-card:var(--blanco);
+  --texto:var(--gris-900);
+  --texto-sec:var(--gris-700);
+  --borde:var(--gris-200);
+  --transicion:.18s ease;
+}
+[data-theme="oscuro"]{
+  --bg:#0f1b24;
+  --bg-card:#16242f;
+  --texto:#e7edf1;
+  --texto-sec:#a9b8c3;
+  --borde:#22323e;
+  --gris-50:#0f1b24;
+  --gris-100:#16242f;
+  --azul-claro:#12303f;
+  --sombra-sm:0 1px 3px rgba(0,0,0,.35);
+  --sombra-md:0 4px 14px rgba(0,0,0,.45);
+  --sombra-lg:0 12px 32px rgba(0,0,0,.55);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{
+  font-family:var(--fuente);
+  background:var(--bg);
+  color:var(--texto);
+  min-height:100vh;
+  transition:background var(--transicion),color var(--transicion);
+}
+button{font-family:inherit;cursor:pointer;}
+input,select,textarea{font-family:inherit;}
+a{color:inherit;text-decoration:none;}
+ul{list-style:none;}
+img{max-width:100%;display:block;}
+:focus-visible{outline:3px solid var(--azul-medio);outline-offset:2px;}
+h1,h2,h3,h4{font-weight:600;}
+.oculto{display:none !important;}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
+
+/* ============================================================
+   ========== LAYOUT / GRID ==========
+   ============================================================ */
+.app-layout{
+  display:grid;
+  grid-template-columns:var(--sidebar-w) 1fr;
+  grid-template-rows:var(--topbar-h) 1fr;
+  grid-template-areas:
+    "sidebar topbar"
+    "sidebar main";
+  min-height:100vh;
+}
+.topbar{grid-area:topbar;}
+.sidebar{grid-area:sidebar;}
+.main-content{grid-area:main;padding:24px 28px 90px;max-width:1400px;width:100%;}
+.seccion{display:none;animation:aparecer .25s ease;}
+.seccion.activa{display:block;}
+@keyframes aparecer{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+
+.breadcrumb{
+  display:flex;align-items:center;gap:6px;
+  font-size:.85rem;color:var(--texto-sec);margin-bottom:18px;
+}
+.breadcrumb strong{color:var(--azul-oscuro);}
+[data-theme="oscuro"] .breadcrumb strong{color:#7fc2f0;}
+
+.seccion-header{
+  display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;
+  margin-bottom:20px;
+}
+.seccion-header h1{font-size:1.5rem;color:var(--azul-oscuro);}
+[data-theme="oscuro"] .seccion-header h1{color:#7fc2f0;}
+.seccion-header p{color:var(--texto-sec);font-size:.9rem;margin-top:2px;}
+
+/* ============================================================
+   ========== SIDEBAR ==========
+   ============================================================ */
+.sidebar{
+  background:linear-gradient(180deg,var(--azul-oscuro),#123f59);
+  color:#fff;
+  position:fixed;top:0;left:0;bottom:0;width:var(--sidebar-w);
+  display:flex;flex-direction:column;z-index:60;
+  transition:transform var(--transicion);
+}
+.sidebar-brand{
+  display:flex;align-items:center;gap:10px;
+  padding:18px 20px;font-size:1.15rem;font-weight:600;
+  border-bottom:1px solid rgba(255,255,255,.12);
+}
+.sidebar-brand span.logo{font-size:1.5rem;}
+.sidebar-nav{flex:1;padding:14px 10px;overflow-y:auto;}
+.sidebar-nav a{
+  display:flex;align-items:center;gap:12px;
+  padding:11px 14px;border-radius:var(--radio-sm);
+  color:rgba(255,255,255,.82);font-size:.93rem;margin-bottom:4px;
+  transition:background var(--transicion),color var(--transicion);
+}
+.sidebar-nav a .icono{font-size:1.05rem;width:22px;text-align:center;}
+.sidebar-nav a:hover{background:rgba(255,255,255,.10);color:#fff;}
+.sidebar-nav a.activo{background:var(--azul-medio);color:#fff;box-shadow:var(--sombra-sm);}
+.sidebar-footer{
+  padding:14px 18px;font-size:.72rem;color:rgba(255,255,255,.55);
+  border-top:1px solid rgba(255,255,255,.12);
+}
+.sidebar-cerrar{display:none;}
+
+/* ============================================================
+   ========== TOPBAR ==========
+   ============================================================ */
+.topbar{
+  margin-left:var(--sidebar-w);
+  background:var(--bg-card);
+  border-bottom:1px solid var(--borde);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 22px;position:sticky;top:0;z-index:40;
+  box-shadow:var(--sombra-sm);
+}
+.topbar-izq{display:flex;align-items:center;gap:14px;}
+.hamburguesa{
+  display:none;background:none;border:none;font-size:1.4rem;color:var(--azul-oscuro);
+  padding:6px;border-radius:6px;
+}
+[data-theme="oscuro"] .hamburguesa{color:#7fc2f0;}
+.topbar-titulo{font-size:1.05rem;font-weight:600;color:var(--azul-oscuro);}
+[data-theme="oscuro"] .topbar-titulo{color:#7fc2f0;}
+.topbar-fecha{font-size:.78rem;color:var(--texto-sec);}
+.topbar-der{display:flex;align-items:center;gap:16px;}
+.resumen-rapido{display:flex;gap:14px;font-size:.8rem;color:var(--texto-sec);}
+.resumen-rapido b{color:var(--texto);}
+.resumen-rapido .alerta-num{color:var(--rojo);font-weight:700;}
+.toggle-tema{
+  background:var(--gris-100);border:1px solid var(--borde);
+  border-radius:20px;padding:6px 12px;font-size:.85rem;
+  display:flex;align-items:center;gap:6px;color:var(--texto);
+}
+.toggle-tema:hover{background:var(--gris-200);}
+
+/* ============================================================
+   ========== TARJETAS / CARDS ==========
+   ============================================================ */
+.tarjetas-resumen{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:16px;margin-bottom:22px;
+}
+.card{
+  background:var(--bg-card);border-radius:var(--radio);
+  box-shadow:var(--sombra-sm);padding:18px 20px;border:1px solid var(--borde);
+  transition:transform var(--transicion),box-shadow var(--transicion);
+}
+.card:hover{transform:translateY(-3px);box-shadow:var(--sombra-md);}
+.card-stat{display:flex;align-items:center;gap:14px;}
+.card-stat .icono-stat{
+  width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+  font-size:1.4rem;background:var(--azul-claro);flex-shrink:0;
+}
+.card-stat.stat-alerta .icono-stat{background:#fdecea;}
+.card-stat.stat-exito .icono-stat{background:#eafaf1;}
+.card-stat .valor{font-size:1.5rem;font-weight:700;color:var(--texto);line-height:1.1;}
+.card-stat .etiqueta{font-size:.78rem;color:var(--texto-sec);margin-top:2px;}
+.card-titulo{font-size:.95rem;font-weight:600;margin-bottom:12px;color:var(--azul-oscuro);display:flex;align-items:center;gap:8px;}
+[data-theme="oscuro"] .card-titulo{color:#7fc2f0;}
+.panel-doble{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;margin-bottom:20px;}
+@media(max-width:1000px){.panel-doble{grid-template-columns:1fr;}}
+
+/* gráfico de barras CSS */
+.grafico-barras{display:flex;align-items:flex-end;gap:14px;height:190px;padding-top:10px;}
+.barra-grupo{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;height:100%;justify-content:flex-end;}
+.barra{
+  width:100%;max-width:46px;border-radius:6px 6px 0 0;
+  background:linear-gradient(180deg,var(--azul-medio),var(--azul-oscuro));
+  position:relative;transition:transform var(--transicion);
+  display:flex;align-items:flex-start;justify-content:center;
+}
+.barra:hover{transform:scaleY(1.02);filter:brightness(1.08);}
+.barra .valor-barra{position:absolute;top:-20px;font-size:.72rem;font-weight:700;color:var(--texto);}
+.barra-etiqueta{font-size:.68rem;color:var(--texto-sec);text-align:center;line-height:1.2;max-width:70px;}
+
+.lista-movs-rapida li{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:9px 0;border-bottom:1px dashed var(--borde);font-size:.83rem;
+}
+.lista-movs-rapida li:last-child{border-bottom:none;}
+.mov-tipo-tag{padding:2px 9px;border-radius:20px;font-size:.7rem;font-weight:700;}
+.mov-tipo-tag.entrada{background:#eafaf1;color:var(--verde-oscuro);}
+.mov-tipo-tag.salida{background:#fdecea;color:var(--rojo-oscuro);}
+[data-theme="oscuro"] .mov-tipo-tag.entrada{background:#123321;}
+[data-theme="oscuro"] .mov-tipo-tag.salida{background:#3a1613;}
+
+.banner-alerta{
+  display:flex;align-items:center;gap:12px;
+  background:#fdecea;border:1px solid #f5b7b1;color:var(--rojo-oscuro);
+  border-radius:var(--radio-sm);padding:13px 16px;margin-bottom:20px;font-size:.88rem;
+}
+[data-theme="oscuro"] .banner-alerta{background:#3a1613;border-color:#5c231d;color:#f5b7b1;}
+.banner-alerta .icono{font-size:1.3rem;}
+.banner-alerta strong{margin-right:4px;}
+
+.simulador{margin-top:6px;}
+.simulador-fila{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px;}
+.simulador-resultado{
+  background:var(--azul-claro);border-radius:var(--radio-sm);padding:12px 14px;
+  font-size:.85rem;color:var(--texto);display:none;
+}
+.simulador-resultado.mostrar{display:block;}
+.simulador-resultado.critico{background:#fdecea;color:var(--rojo-oscuro);}
+
+/* ============================================================
+   ========== BOTONES ==========
+   ============================================================ */
+.btn{
+  display:inline-flex;align-items:center;gap:7px;
+  padding:9px 16px;border-radius:var(--radio-sm);border:1px solid transparent;
+  font-size:.87rem;font-weight:600;transition:filter var(--transicion),transform var(--transicion);
+  white-space:nowrap;
+}
+.btn:active{transform:scale(.97);}
+.btn-primario{background:var(--azul-medio);color:#fff;}
+.btn-primario:hover{filter:brightness(1.08);}
+.btn-exito{background:var(--verde);color:#fff;}
+.btn-exito:hover{filter:brightness(1.08);}
+.btn-peligro{background:var(--rojo);color:#fff;}
+.btn-peligro:hover{filter:brightness(1.08);}
+.btn-secundario{background:var(--gris-100);color:var(--texto);border-color:var(--borde);}
+.btn-secundario:hover{background:var(--gris-200);}
+.btn-outline{background:transparent;border-color:var(--azul-medio);color:var(--azul-medio);}
+.btn-outline:hover{background:var(--azul-claro);}
+.btn-icono{
+  width:34px;height:34px;padding:0;justify-content:center;border-radius:8px;
+  background:var(--gris-100);color:var(--texto-sec);border:1px solid var(--borde);font-size:.95rem;
+}
+.btn-icono:hover{background:var(--gris-200);color:var(--texto);}
+.btn-icono.peligro:hover{background:#fdecea;color:var(--rojo-oscuro);}
+.btn-sm{padding:6px 11px;font-size:.78rem;}
+.btn-bloque{width:100%;justify-content:center;}
+.grupo-botones{display:flex;gap:10px;flex-wrap:wrap;}
+
+.fab{
+  display:none;position:fixed;bottom:24px;right:22px;z-index:50;
+  width:56px;height:56px;border-radius:50%;background:var(--azul-medio);color:#fff;
+  font-size:1.5rem;align-items:center;justify-content:center;border:none;box-shadow:var(--sombra-lg);
+}
+
+/* ============================================================
+   ========== TABLAS ==========
+   ============================================================ */
+.tabla-wrap{
+  background:var(--bg-card);border-radius:var(--radio);border:1px solid var(--borde);
+  overflow:hidden;box-shadow:var(--sombra-sm);
+}
+.tabla-toolbar{
+  display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;
+  padding:14px 16px;border-bottom:1px solid var(--borde);
+}
+.buscador{position:relative;flex:1;min-width:200px;max-width:320px;}
+.buscador input{
+  width:100%;padding:9px 12px 9px 34px;border-radius:var(--radio-sm);border:1px solid var(--borde);
+  background:var(--gris-50);color:var(--texto);font-size:.86rem;
+}
+.buscador .icono-buscar{position:absolute;left:11px;top:50%;transform:translateY(-50%);font-size:.85rem;color:var(--texto-sec);}
+.filtros-fila{display:flex;gap:8px;flex-wrap:wrap;}
+.filtros-fila select,.filtros-fila input[type=date]{
+  padding:8px 10px;border-radius:var(--radio-sm);border:1px solid var(--borde);
+  background:var(--gris-50);color:var(--texto);font-size:.82rem;
+}
+.tabla-scroll{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:.86rem;min-width:640px;}
+thead th{
+  background:var(--gris-50);color:var(--texto-sec);text-align:left;
+  padding:11px 14px;font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;
+  border-bottom:1px solid var(--borde);white-space:nowrap;cursor:pointer;user-select:none;
+}
+thead th:hover{color:var(--azul-medio);}
+thead th .flecha-orden{font-size:.7rem;margin-left:4px;opacity:.5;}
+thead th.orden-activo .flecha-orden{opacity:1;color:var(--azul-medio);}
+tbody td{padding:11px 14px;border-bottom:1px solid var(--borde);vertical-align:middle;}
+tbody tr:last-child td{border-bottom:none;}
+tbody tr:hover{background:var(--gris-50);}
+.celda-producto{display:flex;align-items:center;gap:10px;}
+.celda-producto .icono-cat{
+  width:34px;height:34px;border-radius:8px;background:var(--azul-claro);
+  display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0;
+}
+.celda-producto .nombre{font-weight:600;}
+.celda-producto .id-prod{font-size:.72rem;color:var(--texto-sec);}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:.75rem;font-weight:700;}
+.badge-verde{background:#eafaf1;color:var(--verde-oscuro);}
+.badge-amarillo{background:#fef7e0;color:var(--amarillo-oscuro);}
+.badge-rojo{background:#fdecea;color:var(--rojo-oscuro);}
+.badge-gris{background:var(--gris-100);color:var(--texto-sec);}
+[data-theme="oscuro"] .badge-verde{background:#123321;}
+[data-theme="oscuro"] .badge-amarillo{background:#3a2f0a;}
+[data-theme="oscuro"] .badge-rojo{background:#3a1613;}
+.acciones-tabla{display:flex;gap:6px;}
+.tags-lista{display:flex;gap:5px;flex-wrap:wrap;}
+.tag-mini{background:var(--azul-claro);color:var(--azul-oscuro);padding:2px 8px;border-radius:12px;font-size:.7rem;}
+[data-theme="oscuro"] .tag-mini{color:#7fc2f0;}
+
+.paginacion{
+  display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;
+  padding:12px 16px;border-top:1px solid var(--borde);font-size:.8rem;color:var(--texto-sec);
+}
+.paginacion-botones{display:flex;gap:6px;}
+.paginacion-botones button{
+  width:30px;height:30px;border-radius:6px;border:1px solid var(--borde);background:var(--bg-card);color:var(--texto);font-size:.8rem;
+}
+.paginacion-botones button.activo{background:var(--azul-medio);color:#fff;border-color:var(--azul-medio);}
+.paginacion-botones button:disabled{opacity:.4;cursor:not-allowed;}
+
+.estado-vacio{text-align:center;padding:50px 20px;color:var(--texto-sec);}
+.estado-vacio .emoji-vacio{font-size:2.6rem;margin-bottom:10px;}
+.estado-vacio h3{color:var(--texto);margin-bottom:6px;font-size:1rem;}
+.estado-vacio p{font-size:.85rem;max-width:340px;margin:0 auto;}
+
+/* ============================================================
+   ========== FORMULARIOS ==========
+   ============================================================ */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px;}
+@media(max-width:600px){.form-grid{grid-template-columns:1fr;}}
+.campo{display:flex;flex-direction:column;gap:5px;}
+.campo.ancho-completo{grid-column:1/-1;}
+.campo label{font-size:.82rem;font-weight:600;color:var(--texto-sec);}
+.campo label .req{color:var(--rojo);}
+.campo input,.campo select,.campo textarea{
+  padding:10px 12px;border-radius:var(--radio-sm);border:1px solid var(--borde);
+  background:var(--gris-50);color:var(--texto);font-size:.87rem;transition:border-color var(--transicion);
+}
+.campo input:focus,.campo select:focus,.campo textarea:focus{border-color:var(--azul-medio);}
+.campo textarea{resize:vertical;min-height:70px;}
+.campo.invalido input,.campo.invalido select,.campo.invalido textarea{border-color:var(--rojo);background:#fdecea;}
+.mensaje-error{font-size:.74rem;color:var(--rojo);min-height:14px;}
+.campo-ayuda{font-size:.72rem;color:var(--texto-sec);}
+
+/* ============================================================
+   ========== MODALES ==========
+   ============================================================ */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(15,27,36,.55);z-index:100;
+  display:flex;align-items:center;justify-content:center;padding:20px;
+  opacity:0;pointer-events:none;transition:opacity var(--transicion);
+}
+.modal-overlay.abierto{opacity:1;pointer-events:auto;}
+.modal-caja{
+  background:var(--bg-card);border-radius:var(--radio);width:100%;max-width:560px;
+  max-height:90vh;display:flex;flex-direction:column;box-shadow:var(--sombra-lg);
+  transform:translateY(14px) scale(.98);transition:transform var(--transicion);
+}
+.modal-overlay.abierto .modal-caja{transform:translateY(0) scale(1);}
+.modal-caja.chico{max-width:420px;}
+.modal-header{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:18px 22px;border-bottom:1px solid var(--borde);
+}
+.modal-header h2{font-size:1.08rem;color:var(--azul-oscuro);display:flex;align-items:center;gap:8px;}
+[data-theme="oscuro"] .modal-header h2{color:#7fc2f0;}
+.modal-cerrar{background:none;border:none;font-size:1.2rem;color:var(--texto-sec);width:32px;height:32px;border-radius:8px;}
+.modal-cerrar:hover{background:var(--gris-100);}
+.modal-body{padding:20px 22px;overflow-y:auto;}
+.modal-footer{padding:16px 22px;border-top:1px solid var(--borde);display:flex;justify-content:flex-end;gap:10px;}
+.modal-confirmacion-texto{font-size:.9rem;color:var(--texto-sec);line-height:1.5;}
+.modal-confirmacion-icono{font-size:2.2rem;text-align:center;margin-bottom:10px;}
+
+/* ============================================================
+   ========== TOASTS ==========
+   ============================================================ */
+.toast-contenedor{
+  position:fixed;top:78px;right:20px;z-index:200;
+  display:flex;flex-direction:column;gap:10px;max-width:320px;
+}
+.toast{
+  background:var(--bg-card);border-left:4px solid var(--azul-medio);border-radius:8px;
+  box-shadow:var(--sombra-md);padding:12px 16px;display:flex;align-items:flex-start;gap:10px;
+  font-size:.85rem;animation:toast-entrar .22s ease;
+}
+.toast.saliendo{animation:toast-salir .22s ease forwards;}
+@keyframes toast-entrar{from{opacity:0;transform:translateX(24px);}to{opacity:1;transform:translateX(0);}}
+@keyframes toast-salir{to{opacity:0;transform:translateX(24px);}}
+.toast.exito{border-color:var(--verde);}
+.toast.error{border-color:var(--rojo);}
+.toast.advertencia{border-color:var(--amarillo-oscuro);}
+.toast .toast-icono{font-size:1.1rem;}
+.toast .toast-texto{flex:1;color:var(--texto);}
+.toast .toast-cerrar{background:none;border:none;color:var(--texto-sec);font-size:.9rem;}
+
+/* ============================================================
+   ========== VARIOS: chips de categoría, KPIs reportes, pie ==========
+   ============================================================ */
+.chip-categoria{
+  display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:20px;
+  font-size:.8rem;font-weight:600;
+}
+.rejilla-categorias{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;}
+.card-categoria{padding:16px;border-radius:var(--radio);border:1px solid var(--borde);background:var(--bg-card);box-shadow:var(--sombra-sm);}
+.card-categoria .cabecera-cat{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+.card-categoria .cabecera-cat .emoji-cat{
+  width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;
+}
+.card-categoria h3{font-size:.95rem;}
+.card-categoria p{font-size:.8rem;color:var(--texto-sec);margin:6px 0 10px;min-height:32px;}
+.card-categoria .footer-cat{display:flex;justify-content:space-between;align-items:center;font-size:.78rem;color:var(--texto-sec);}
+
+.rejilla-proveedores{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;}
+.card-proveedor{padding:16px;border-radius:var(--radio);border:1px solid var(--borde);background:var(--bg-card);box-shadow:var(--sombra-sm);}
+.card-proveedor h3{font-size:.95rem;margin-bottom:2px;}
+.card-proveedor .contacto-prov{font-size:.78rem;color:var(--texto-sec);margin-bottom:8px;}
+.card-proveedor .datos-prov{font-size:.8rem;line-height:1.7;margin-bottom:8px;}
+.card-proveedor .datos-prov span{color:var(--texto-sec);}
+
+.tabs-reporte{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;}
+.tab-reporte{
+  padding:9px 16px;border-radius:20px;font-size:.83rem;font-weight:600;
+  background:var(--gris-100);color:var(--texto-sec);border:1px solid var(--borde);
+}
+.tab-reporte.activo{background:var(--azul-medio);color:#fff;border-color:var(--azul-medio);}
+.panel-reporte{display:none;}
+.panel-reporte.activo{display:block;}
+.kpi-fila{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:18px;}
+.pie-chart-wrap{display:flex;gap:26px;align-items:center;flex-wrap:wrap;}
+.pie-leyenda{font-size:.82rem;display:flex;flex-direction:column;gap:8px;}
+.pie-leyenda .punto{width:11px;height:11px;border-radius:50%;display:inline-block;margin-right:7px;}
+
+.pie-footer{
+  margin-top:36px;padding-top:16px;border-top:1px solid var(--borde);
+  display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;
+  font-size:.76rem;color:var(--texto-sec);
+}
+.pie-footer .acciones-pie{display:flex;gap:8px;flex-wrap:wrap;}
+
+.form-inline{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px;}
+
+/* ============================================================
+   ========== RESPONSIVE ==========
+   ============================================================ */
+@media(max-width:768px){
+  .app-layout{grid-template-columns:1fr;grid-template-areas:"topbar" "main";}
+  .sidebar{transform:translateX(-100%);width:80%;max-width:290px;box-shadow:var(--sombra-lg);}
+  .sidebar.abierto{transform:translateX(0);}
+  .sidebar-cerrar{display:block;background:none;border:none;color:#fff;font-size:1.2rem;margin-left:auto;}
+  .topbar{margin-left:0;}
+  .hamburguesa{display:block;}
+  .resumen-rapido{display:none;}
+  .main-content{padding:16px 14px 90px;}
+  .fab{display:flex;}
+  .overlay-sidebar{
+    display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:55;
+  }
+  .overlay-sidebar.mostrar{display:block;}
+  .panel-doble{grid-template-columns:1fr;}
+  .modal-header h2{font-size:1rem;}
+}
+@media(max-width:480px){
+  .tarjetas-resumen{grid-template-columns:1fr 1fr;}
+  .topbar-fecha{display:none;}
+}
+
+/* ============================================================
+   ========== IMPRESIÓN ==========
+   ============================================================ */
+@media print{
+  .sidebar,.topbar,.fab,.tabla-toolbar,.paginacion,.acciones-tabla,.toast-contenedor,
+  .modal-overlay,.no-imprimir,.tabs-reporte{display:none !important;}
+  .app-layout{display:block;}
+  .main-content{padding:0;margin:0;max-width:100%;}
+  body{background:#fff;color:#000;}
+  .seccion{display:none !important;}
+  .seccion.imprimiendo{display:block !important;}
+  table{font-size:11px;}
+  .card,.tabla-wrap{box-shadow:none;border:1px solid #ccc;}
+}
+</style>
+</head>
+<body>
+<div class="app-layout">
+
+  <div class="overlay-sidebar" id="overlaySidebar"></div>
+
+  <!-- ========== SIDEBAR ========== -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <span class="logo">🩺</span>
+      <span>MedStock</span>
+      <button class="sidebar-cerrar" id="btnCerrarSidebar" aria-label="Cerrar menú">✕</button>
+    </div>
+    <nav class="sidebar-nav" aria-label="Navegación principal">
+      <a href="#" class="nav-link activo" data-seccion="dashboard"><span class="icono">📊</span> Dashboard</a>
+      <a href="#" class="nav-link" data-seccion="inventario"><span class="icono">📦</span> Inventario</a>
+      <a href="#" class="nav-link" data-seccion="movimientos"><span class="icono">🔄</span> Movimientos</a>
+      <a href="#" class="nav-link" data-seccion="categorias"><span class="icono">🏷️</span> Categorías</a>
+      <a href="#" class="nav-link" data-seccion="proveedores"><span class="icono">🚚</span> Proveedores</a>
+      <a href="#" class="nav-link" data-seccion="reportes"><span class="icono">📈</span> Reportes</a>
+    </nav>
+    <div class="sidebar-footer">
+      MedStock v1.0 · Mobiliario médico<br>Datos guardados localmente
+    </div>
+  </aside>
+
+  <!-- ========== TOPBAR ========== -->
+  <header class="topbar">
+    <div class="topbar-izq">
+      <button class="hamburguesa" id="btnHamburguesa" aria-label="Abrir menú">☰</button>
+      <div>
+        <div class="topbar-titulo" id="topbarTitulo">Dashboard</div>
+        <div class="topbar-fecha" id="topbarFecha">—</div>
+      </div>
+    </div>
+    <div class="topbar-der">
+      <div class="resumen-rapido">
+        <span>Productos: <b id="resumenProductos">0</b></span>
+        <span>Stock bajo: <b class="alerta-num" id="resumenStockBajo">0</b></span>
+      </div>
+      <button class="toggle-tema" id="btnTema" aria-label="Cambiar tema claro/oscuro">
+        <span id="iconoTema">🌙</span> <span id="textoTema">Oscuro</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ========== MAIN ========== -->
+  <main class="main-content">
+
+    <!-- ===== DASHBOARD ===== -->
+    <section class="seccion activa" id="seccion-dashboard">
+      <div class="breadcrumb">MedStock <span>›</span> <strong>Dashboard</strong></div>
+      <div class="seccion-header">
+        <div>
+          <h1>📊 Panel general</h1>
+          <p>Resumen del inventario de mobiliario y equipo médico</p>
+        </div>
+      </div>
+
+      <div id="bannerCritico"></div>
+
+      <div class="tarjetas-resumen" id="tarjetasDashboard"></div>
+
+      <div class="panel-doble">
+        <div class="card">
+          <div class="card-titulo">📊 Top 5 productos con más unidades</div>
+          <div class="grafico-barras" id="graficoBarras"></div>
+        </div>
+        <div class="card">
+          <div class="card-titulo">🔄 Últimos movimientos</div>
+          <ul class="lista-movs-rapida" id="listaMovsRapida"></ul>
+        </div>
+      </div>
+
+      <div class="card simulador">
+        <div class="card-titulo">🧮 Simulador: ¿qué pasa si vendo X unidades?</div>
+        <div class="simulador-fila">
+          <div class="campo" style="min-width:220px;">
+            <label for="simProducto">Producto</label>
+            <select id="simProducto"></select>
+          </div>
+          <div class="campo" style="width:120px;">
+            <label for="simCantidad">Cantidad a vender</label>
+            <input type="number" id="simCantidad" min="1" value="1">
+          </div>
+          <button class="btn btn-primario" id="btnSimular">▶️ Simular</button>
+        </div>
+        <div class="simulador-resultado" id="simuladorResultado"></div>
+      </div>
+    </section>
+
+    <!-- ===== INVENTARIO ===== -->
+    <section class="seccion" id="seccion-inventario">
+      <div class="breadcrumb">MedStock <span>›</span> <strong>Inventario</strong></div>
+      <div class="seccion-header">
+        <div>
+          <h1>📦 Inventario de productos</h1>
+          <p>Gestiona camillas, sillas de ruedas, mesas de exploración y más</p>
+        </div>
+        <button class="btn btn-primario" id="btnNuevoProducto">➕ Nuevo producto</button>
+      </div>
+
+      <div class="tabla-wrap">
+        <div class="tabla-toolbar">
+          <div class="buscador">
+            <span class="icono-buscar">🔍</span>
+            <input type="text" id="buscarProducto" placeholder="Buscar por nombre o ID... (Ctrl+F)">
+          </div>
+          <div class="filtros-fila">
+            <select id="filtroCategoria"><option value="">Todas las categorías</option></select>
+            <select id="filtroEstado">
+              <option value="">Todos los estados</option>
+              <option value="Activo">Activo</option>
+              <option value="Inactivo">Inactivo</option>
+            </select>
+            <select id="filtroNivelStock">
+              <option value="">Todo el stock</option>
+              <option value="suficiente">Suficiente</option>
+              <option value="bajo">Bajo</option>
+              <option value="critico">Crítico</option>
+            </select>
+          </div>
+        </div>
+        <div class="tabla-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th data-orden="nombre">Producto <span class="flecha-orden">↕</span></th>
+                <th data-orden="categoria">Categoría <span class="flecha-orden">↕</span></th>
+                <th data-orden="precio">Precio <span class="flecha-orden">↕</span></th>
+                <th data-orden="cantidad">Cantidad <span class="flecha-orden">↕</span></th>
+                <th data-orden="proveedor">Proveedor <span class="flecha-orden">↕</span></th>
+                <th data-orden="fechaRegistro">Registro <span class="flecha-orden">↕</span></th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tablaInventarioBody"></tbody>
+          </table>
+        </div>
+        <div id="inventarioVacio"></div>
+        <div class="paginacion" id="paginacionInventario"></div>
+      </div>
+    </section>
+
+    <!-- ===== MOVIMIENTOS ===== -->
+    <section class="seccion" id="seccion-movimientos">
+      <div class="breadcrumb">MedStock <span>›</span> <strong>Movimientos</strong></div>
+      <div class="seccion-header">
+        <div>
+          <h1>🔄 Entradas y salidas</h1>
+          <p>Historial de movimientos de inventario (no editable, para mantener integridad)</p>
+        </div>
+        <button class="btn btn-primario" id="btnNuevoMovimiento">➕ Nuevo movimiento</button>
+      </div>
+
+      <div class="tabla-wrap">
+        <div class="tabla-toolbar">
+          <div class="buscador">
+            <span class="icono-buscar">🔍</span>
+            <input type="text" id="buscarMovimiento" placeholder="Buscar por producto o ID...">
+          </div>
+          <div class="filtros-fila">
+            <select id="filtroTipoMov">
+              <option value="">Todos los tipos</option>
+              <option value="Entrada">Entrada</option>
+              <option value="Salida">Salida</option>
+            </select>
+            <input type="date" id="filtroFechaInicioMov" title="Desde">
+            <input type="date" id="filtroFechaFinMov" title="Hasta">
+          </div>
+        </div>
+        <div class="tabla-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th data-orden="id">ID <span class="flecha-orden">↕</span></th>
+                <th data-orden="producto">Producto <span class="flecha-orden">↕</span></th>
+                <th data-orden="tipo">Tipo <span class="flecha-orden">↕</span></th>
+                <th data-orden="cantidad">Cantidad <span class="flecha-orden">↕</span></th>
+                <th data-orden="fecha">Fecha <span class="flecha-orden">↕</span></th>
+                <th>Responsable</th>
+                <th>Nota</th>
+              </tr>
+            </thead>
+            <tbody id="tablaMovimientosBody"></tbody>
+          </table>
+        </div>
+        <div id="movimientosVacio"></div>
+        <div class="paginacion" id="paginacionMovimientos"></div>
+      </div>
+    </section>
+
+    <!-- ===== CATEGORÍAS ===== -->
+    <section class="seccion" id="seccion-categorias">
+      <div class="breadcrumb">MedStock <span>›</span> <strong>Categorías</strong></div>
+      <div class="seccion-header">
+        <div>
+          <h1>🏷️ Categorías de producto</h1>
+          <p>Organiza el catálogo de mobiliario y equipo médico</p>
+        </div>
+        <button class="btn btn-primario" id="btnNuevaCategoria">➕ Nueva categoría</button>
+      </div>
+      <div class="rejilla-categorias" id="rejillaCategorias"></div>
+    </section>
+
+    <!-- ===== PROVEEDORES ===== -->
+    <section class="seccion" id="seccion-proveedores">
+      <div class="breadcrumb">MedStock <span>›</span> <strong>Proveedores</strong></div>
+      <div class="seccion-header">
+        <div>
+          <h1>🚚 Proveedores</h1>
+          <p>Fabricantes y distribuidores de mobiliario clínico</p>
+        </div>
+        <button class="btn btn-primario" id="btnNuevoProveedor">➕ Nuevo proveedor</button>
+      </div>
+      <div class="tabla-toolbar" style="background:transparent;border:none;padding:0 0 14px;">
+        <div class="buscador">
+          <span class="icono-buscar">🔍</span>
+          <input type="text" id="buscarProveedor" placeholder="Buscar proveedor...">
+        </div>
+      </div>
+      <div class="rejilla-proveedores" id="rejillaProveedores"></div>
+    </section>
+
+    <!-- ===== REPORTES ===== -->
+    <section class="seccion" id="seccion-reportes">
+      <div class="breadcrumb">MedStock <span>›</span> <strong>Reportes</strong></div>
+      <div class="seccion-header">
+        <div>
+          <h1>📈 Reportes</h1>
+          <p>Analiza el estado del inventario y exporta información</p>
+        </div>
+        <div class="grupo-botones no-imprimir">
+          <button class="btn btn-secundario" id="btnExportarJSON">💾 Exportar JSON</button>
+          <label class="btn btn-secundario" style="margin:0;">📥 Importar JSON
+            <input type="file" id="inputImportarJSON" accept="application/json" class="oculto">
+          </label>
+          <button class="btn btn-primario" id="btnImprimirReporte">🖨️ Imprimir</button>
+        </div>
+      </div>
+
+      <div class="tabs-reporte">
+        <button class="tab-reporte activo" data-panel="general">Inventario general</button>
+        <button class="tab-reporte" data-panel="bajostock">Bajo stock mínimo</button>
+        <button class="tab-reporte" data-panel="periodo">Movimientos por período</button>
+        <button class="tab-reporte" data-panel="categoria">Valor por categoría</button>
+      </div>
+
+      <div class="panel-reporte activo" id="panel-general">
+        <div class="tabla-wrap">
+          <div class="tabla-scroll">
+            <table>
+              <thead><tr><th>ID</th><th>Producto</th><th>Categoría</th><th>Precio</th><th>Cantidad</th><th>Valor total</th><th>Estado</th></tr></thead>
+              <tbody id="tablaReporteGeneral"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-reporte" id="panel-bajostock">
+        <div class="tabla-wrap">
+          <div class="tabla-scroll">
+            <table>
+              <thead><tr><th>ID</th><th>Producto</th><th>Cantidad actual</th><th>Stock mínimo</th><th>Sugerencia de reorden</th></tr></thead>
+              <tbody id="tablaReporteBajoStock"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-reporte" id="panel-periodo">
+        <div class="form-inline no-imprimir">
+          <div class="campo"><label for="repFechaInicio">Desde</label><input type="date" id="repFechaInicio"></div>
+          <div class="campo"><label for="repFechaFin">Hasta</label><input type="date" id="repFechaFin"></div>
+          <div class="campo">
+            <label for="repTipoFiltro">Tipo</label>
+            <select id="repTipoFiltro"><option value="">Todos</option><option value="Entrada">Entrada</option><option value="Salida">Salida</option></select>
+          </div>
+          <button class="btn btn-primario" id="btnFiltrarPeriodo">🔍 Filtrar</button>
+        </div>
+        <div class="kpi-fila" id="kpiPeriodo"></div>
+        <div class="tabla-wrap">
+          <div class="tabla-scroll">
+            <table>
+              <thead><tr><th>Producto</th><th>Entradas</th><th>Salidas</th><th>Neto</th></tr></thead>
+              <tbody id="tablaReportePeriodo"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-reporte" id="panel-categoria">
+        <div class="card">
+          <div class="pie-chart-wrap">
+            <svg id="pieChart" width="220" height="220" viewBox="0 0 220 220"></svg>
+            <div class="pie-leyenda" id="pieLeyenda"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pie-footer">
+        <span>Última actualización: <b id="ultimaActualizacion">—</b></span>
+        <div class="acciones-pie no-imprimir">
+          <button class="btn btn-secundario btn-sm" id="btnRestablecerDemo">♻️ Restablecer datos de demostración</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<button class="fab" id="fabAccion" aria-label="Acción rápida">➕</button>
+
+<!-- ========== TOASTS ========== -->
+<div class="toast-contenedor" id="toastContenedor" aria-live="polite"></div>
+
+<!-- ========== MODAL: PRODUCTO ========== -->
+<div class="modal-overlay" id="modalProducto">
+  <div class="modal-caja">
+    <div class="modal-header">
+      <h2 id="tituloModalProducto">➕ Nuevo producto</h2>
+      <button class="modal-cerrar" data-cerrar-modal aria-label="Cerrar">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="formProducto" novalidate>
+        <input type="hidden" id="prodId">
+        <div class="form-grid">
+          <div class="campo ancho-completo" id="campoNombreProd">
+            <label for="prodNombre">Nombre del producto <span class="req">*</span></label>
+            <input type="text" id="prodNombre" placeholder="Ej. Camilla de exploración ginecológica" required>
+            <div class="mensaje-error"></div>
+          </div>
+          <div class="campo" id="campoCategoriaProd">
+            <label for="prodCategoria">Categoría <span class="req">*</span></label>
+            <select id="prodCategoria" required></select>
+            <div class="mensaje-error"></div>
+          </div>
+          <div class="campo" id="campoProveedorProd">
+            <label for="prodProveedor">Proveedor <span class="req">*</span></label>
+            <select id="prodProveedor" required></select>
+            <div class="mensaje-error"></div>
+          </div>
+          <div class="campo ancho-completo">
+            <label for="prodDescripcion">Descripción breve</label>
+            <textarea id="prodDescripcion" placeholder="Detalles del producto..."></textarea>
+          </div>
+          <div class="campo" id="campoPrecioProd">
+            <label for="prodPrecio">Precio unitario (MXN) <span class="req">*</span></label>
+            <input type="number" id="prodPrecio" min="0.01" step="0.01" placeholder="0.00" required>
+            <div class="mensaje-error"></div>
+          </div>
+          <div class="campo" id="campoCantidadProd">
+            <label for="prodCantidad">Cantidad en stock <span class="req">*</span></label>
+            <input type="number" id="prodCantidad" min="0" step="1" placeholder="0" required>
+            <div class="mensaje-error"></div>
+          </div>
+          <div class="campo" id="campoStockMinProd">
+            <label for="prodStockMin">Stock mínimo <span class="req">*</span></label>
+            <input type="number" id="prodStockMin" min="0" step="1" placeholder="0" required>
+            <div class="mensaje-error"></div>
+          </div>
+          <div class="campo">
+            <label for="prodEstado">Estado</label>
+            <select id="prodEstado">
+              <option value="Activo">Activo</option>
+              <option value="Inactivo">Inactivo</option>
+            </select>
+          </div>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secundario" data-cerrar-modal>Cancelar</button>
+      <button class="btn btn-primario" id="btnGuardarProducto">💾 Guardar producto</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== MODAL: MOVIMIENTO ========== -->
+<div class="modal-overlay" id="modalMovimiento">
+  <div class="modal-caja">
+    <div class="modal-header">
+      <h2>🔄 Nuevo movimiento</h2>
+      <button class="modal-cerrar" data-cerrar-modal aria-label="Cerrar">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="formMovimiento" novalidate>
+        <div class="form-grid">
+          <div class="campo ancho-completo" id="campoProductoMov">
+            <label for="movProducto">Producto <span class="req">*</span></label>
+            <input type="text" id="movProductoBusqueda" list="listaProductosMov" placeholder="Escribe para buscar un producto..." autocomplete="off" required>
+            <datalist id="listaProductosMov"></datalist>
+            <input type="hidden" id="movProductoId">
+            <div class="mensaje-error"></div>
+            <div class="campo-ayuda" id="ayudaStockMov"></div>
+          </div>
+          <div class="campo">
+            <label for="movTipo">Tipo <span class="req">*</span></label>
+            <select id="movTipo" required>
+              <option value="Entrada">Entrada (compra/reposición)</option>
+              <option value="Salida">Salida (venta/uso interno)</option>
+            </select>
+          </div>
+          <div class="campo" id="campoCantidadMov">
+            <label for="movCantidad">Cantidad <span class="req">*</span></label>
+            <input type="number" id="movCantidad" min="1" step="1" placeholder="0" required>
+            <div class="mensaje-error"></div>
+          </div>
+          <div class="campo">
+            <label for="movResponsable">Responsable (opcional)</label>
+            <input type="text" id="movResponsable" placeholder="Nombre de quien registra">
+          </div>
+          <div class="campo ancho-completo">
+            <label for="movNota">Nota u observación (opcional)</label>
+            <textarea id="movNota" placeholder="Ej. Reposición mensual, venta a clínica..."></textarea>
+          </div>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secundario" data-cerrar-modal>Cancelar</button>
+      <button class="btn btn-primario" id="btnGuardarMovimiento">💾 Registrar movimiento</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== MODAL: CATEGORÍA ========== -->
+<div class="modal-overlay" id="modalCategoria">
+  <div class="modal-caja chico">
+    <div class="modal-header">
+      <h2 id="tituloModalCategoria">➕ Nueva categoría</h2>
+      <button class="modal-cerrar" data-cerrar-modal aria-label="Cerrar">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="formCategoria" novalidate>
+        <input type="hidden" id="catId">
+        <div class="campo" id="campoNombreCat">
+          <label for="catNombre">Nombre <span class="req">*</span></label>
+          <input type="text" id="catNombre" placeholder="Ej. Camillas y mesas de exploración" required>
+          <div class="mensaje-error"></div>
+        </div>
+        <div class="campo" style="margin-top:12px;">
+          <label for="catDescripcion">Descripción</label>
+          <textarea id="catDescripcion" placeholder="Breve descripción de la categoría..."></textarea>
+        </div>
+        <div class="form-grid" style="margin-top:12px;">
+          <div class="campo">
+            <label for="catIcono">Ícono (emoji)</label>
+            <input type="text" id="catIcono" placeholder="🛏️" maxlength="4">
+          </div>
+          <div class="campo">
+            <label for="catColor">Color identificador</label>
+            <input type="color" id="catColor" value="#2e86c1">
+          </div>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secundario" data-cerrar-modal>Cancelar</button>
+      <button class="btn btn-primario" id="btnGuardarCategoria">💾 Guardar categoría</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== MODAL: PROVEEDOR ========== -->
+<div class="modal-overlay" id="modalProveedor">
+  <div class="modal-caja">
+    <div class="modal-header">
+      <h2 id="tituloModalProveedor">➕ Nuevo proveedor</h2>
+      <button class="modal-cerrar" data-cerrar-modal aria-label="Cerrar">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="formProveedor" novalidate>
+        <input type="hidden" id="provId">
+        <div class="form-grid">
+          <div class="campo ancho-completo" id="campoNombreProv">
+            <label for="provNombre">Empresa / fabricante <span class="req">*</span></label>
+            <input type="text" id="provNombre" placeholder="Ej. Mobiliario Clínico del Norte S.A." required>
+            <div class="mensaje-error"></div>
+          </div>
+          <div class="campo">
+            <label for="provContacto">Persona de contacto</label>
+            <input type="text" id="provContacto" placeholder="Nombre del contacto">
+          </div>
+          <div class="campo" id="campoTelefonoProv">
+            <label for="provTelefono">Teléfono <span class="req">*</span></label>
+            <input type="text" id="provTelefono" placeholder="55 1234 5678" required>
+            <div class="mensaje-error"></div>
+          </div>
+          <div class="campo" id="campoEmailProv">
+            <label for="provEmail">Email <span class="req">*</span></label>
+            <input type="email" id="provEmail" placeholder="contacto@empresa.com" required>
+            <div class="mensaje-error"></div>
+          </div>
+          <div class="campo">
+            <label for="provEntrega">Tiempo promedio de entrega (días)</label>
+            <input type="number" id="provEntrega" min="0" step="1" placeholder="5">
+          </div>
+          <div class="campo ancho-completo">
+            <label for="provDireccion">Dirección</label>
+            <input type="text" id="provDireccion" placeholder="Calle, número, ciudad">
+          </div>
+          <div class="campo ancho-completo">
+            <label for="provProductos">Productos principales que provee (separa con comas)</label>
+            <input type="text" id="provProductos" placeholder="Camillas, sillas de ruedas, vitrinas">
+          </div>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secundario" data-cerrar-modal>Cancelar</button>
+      <button class="btn btn-primario" id="btnGuardarProveedor">💾 Guardar proveedor</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== MODAL: CONFIRMACIÓN ========== -->
+<div class="modal-overlay" id="modalConfirmacion">
+  <div class="modal-caja chico">
+    <div class="modal-header">
+      <h2>⚠️ Confirmar acción</h2>
+      <button class="modal-cerrar" data-cerrar-modal aria-label="Cerrar">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-confirmacion-icono">🗑️</div>
+      <p class="modal-confirmacion-texto" id="textoConfirmacion">¿Estás seguro de que deseas eliminar este registro? Esta acción no se puede deshacer.</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secundario" data-cerrar-modal>Cancelar</button>
+      <button class="btn btn-peligro" id="btnConfirmarAccion">🗑️ Sí, eliminar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ============================================================
+   ========== UTILIDADES GENERALES ==========
+   ============================================================ */
+function escapeHtml(str){
+  if(str===undefined||str===null) return '';
+  return String(str).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function formatoMoneda(n){
+  return new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN'}).format(n||0);
+}
+function formatoFecha(iso){
+  if(!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleDateString('es-MX',{day:'2-digit',month:'short',year:'numeric'});
+}
+function formatoFechaHora(iso){
+  if(!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleDateString('es-MX',{day:'2-digit',month:'short',year:'numeric'}) + ' · ' +
+         d.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
+}
+function fechaHaceDias(dias, horas){
+  const d = new Date();
+  d.setDate(d.getDate()-dias);
+  if(horas!==undefined) d.setHours(horas, Math.floor(Math.random()*60), 0, 0);
+  return d.toISOString();
+}
+function hoyISO(){
+  return new Date().toISOString().slice(0,10);
+}
+function debounce(fn, ms){
+  let t;
+  return function(...args){ clearTimeout(t); t=setTimeout(()=>fn.apply(this,args), ms); };
+}
+
+/* ============================================================
+   ========== SEED DATA (datos de demostración) ==========
+   ============================================================ */
+function construirSeed(){
+  const categorias = [
+    {id:'cat-1', nombre:'Camillas y mesas de exploración', descripcion:'Camillas fijas, ginecológicas y mesas de exploración clínica.', icono:'🛏️', color:'#2e86c1'},
+    {id:'cat-2', nombre:'Sillas de ruedas y movilidad', descripcion:'Sillas de ruedas estándar, reclinables y ayudas de movilidad.', icono:'🦽', color:'#27ae60'},
+    {id:'cat-3', nombre:'Mobiliario de oficina médica', descripcion:'Escritorios, vitrinas y bancos para consultorios.', icono:'🗄️', color:'#1a5276'},
+    {id:'cat-4', nombre:'Equipos de diagnóstico', descripcion:'Lámparas de exploración, negatoscopios y equipo afín.', icono:'🩺', color:'#e74c3c'},
+    {id:'cat-5', nombre:'Instrumental y accesorios', descripcion:'Instrumental clínico y accesorios complementarios.', icono:'💉', color:'#f1c40f'},
+    {id:'cat-6', nombre:'Mobiliario hospitalario general', descripcion:'Carros de curación, biombos y mobiliario hospitalario.', icono:'🏥', color:'#8e44ad'},
+  ];
+  const proveedores = [
+    {id:'prov-1', nombre:'Mobiliario Clínico del Norte S.A.', contacto:'Laura Jiménez', telefono:'81-1234-5678', email:'ventas@mcnorte.com', direccion:'Av. Constitución 450, Monterrey, NL', productos:['Camillas','Mesas de exploración','Bancos de altura'], entrega:7},
+    {id:'prov-2', nombre:'Equipos MedTech de México', contacto:'Roberto Salas', telefono:'55-2345-6789', email:'contacto@medtechmx.com', direccion:'Insurgentes Sur 1200, CDMX', productos:['Lámparas de exploración','Negatoscopios','Equipos de diagnóstico'], entrega:10},
+    {id:'prov-3', nombre:'Distribuidora Hospitalaria del Bajío', contacto:'Ana Torres', telefono:'33-3456-7890', email:'pedidos@hospibajio.com', direccion:'Av. Vallarta 900, Guadalajara, Jal.', productos:['Sillas de ruedas','Vitrinas médicas'], entrega:5},
+    {id:'prov-4', nombre:'Insumos y Mobiliario Sanitario SA de CV', contacto:'Carlos Peña', telefono:'22-4567-8901', email:'info@imsanitario.com', direccion:'Blvd. 5 de Mayo 33, Puebla, Pue.', productos:['Escritorios clínicos','Carros de curación','Biombos'], entrega:6},
+  ];
+  const productos = [
+    {id:'MED-001', nombre:'Camilla de exploración ginecológica', categoria:'cat-1', descripcion:'Camilla con soportes ajustables y superficie acolchada.', precio:8500, cantidad:6, stockMin:3, proveedor:'prov-1', estado:'Activo', fechaRegistro:fechaHaceDias(58)},
+    {id:'MED-002', nombre:'Camilla fija de exploración general', categoria:'cat-1', descripcion:'Estructura metálica robusta, tapiz antibacterial.', precio:5200, cantidad:10, stockMin:3, proveedor:'prov-1', estado:'Activo', fechaRegistro:fechaHaceDias(50)},
+    {id:'MED-003', nombre:'Silla de ruedas estándar plegable', categoria:'cat-2', descripcion:'Silla plegable de aluminio, apoyabrazos removibles.', precio:2200, cantidad:15, stockMin:5, proveedor:'prov-3', estado:'Activo', fechaRegistro:fechaHaceDias(70)},
+    {id:'MED-004', nombre:'Silla de ruedas neurológica reclinable', categoria:'cat-2', descripcion:'Respaldo reclinable, ideal para pacientes neurológicos.', precio:6800, cantidad:4, stockMin:3, proveedor:'prov-3', estado:'Activo', fechaRegistro:fechaHaceDias(40)},
+    {id:'MED-005', nombre:'Mesa de exploración con cajones', categoria:'cat-1', descripcion:'Mesa con cajonera integrada para instrumental.', precio:7300, cantidad:2, stockMin:3, proveedor:'prov-1', estado:'Activo', fechaRegistro:fechaHaceDias(35)},
+    {id:'MED-006', nombre:'Escritorio clínico ejecutivo', categoria:'cat-3', descripcion:'Escritorio en L con acabado laminado antibacterial.', precio:3400, cantidad:8, stockMin:2, proveedor:'prov-4', estado:'Activo', fechaRegistro:fechaHaceDias(64)},
+    {id:'MED-007', nombre:'Vitrina médica de acero inoxidable', categoria:'cat-3', descripcion:'Vitrina con puertas correderas y llave de seguridad.', precio:6100, cantidad:5, stockMin:2, proveedor:'prov-3', estado:'Activo', fechaRegistro:fechaHaceDias(28)},
+    {id:'MED-008', nombre:'Lámpara de exploración LED de pie', categoria:'cat-4', descripcion:'Lámpara LED regulable con brazo articulado.', precio:3900, cantidad:1, stockMin:3, proveedor:'prov-2', estado:'Activo', fechaRegistro:fechaHaceDias(20)},
+    {id:'MED-009', nombre:'Banco de altura giratorio', categoria:'cat-3', descripcion:'Banco giratorio con altura ajustable y ruedas.', precio:1200, cantidad:20, stockMin:5, proveedor:'prov-1', estado:'Activo', fechaRegistro:fechaHaceDias(75)},
+    {id:'MED-010', nombre:'Carro de curaciones con cajones', categoria:'cat-6', descripcion:'Carro rodante de 3 cajones para insumos de curación.', precio:4500, cantidad:7, stockMin:3, proveedor:'prov-4', estado:'Activo', fechaRegistro:fechaHaceDias(46)},
+    {id:'MED-011', nombre:'Negatoscopio de pared doble', categoria:'cat-4', descripcion:'Negatoscopio de dos cuerpos para lectura de placas.', precio:2600, cantidad:0, stockMin:2, proveedor:'prov-2', estado:'Activo', fechaRegistro:fechaHaceDias(15)},
+    {id:'MED-012', nombre:'Biombo divisor plegable de 3 cuerpos', categoria:'cat-6', descripcion:'Biombo plegable con estructura de aluminio.', precio:1800, cantidad:12, stockMin:4, proveedor:'prov-4', estado:'Activo', fechaRegistro:fechaHaceDias(12)},
+  ];
+  const movPlantilla = [
+    ['MED-001','Entrada',5,27,'Jorge Ramírez','Reposición inicial de almacén'],
+    ['MED-003','Salida',3,25,'Paola Cruz','Venta a clínica Santa Fe'],
+    ['MED-009','Entrada',10,24,'Jorge Ramírez',''],
+    ['MED-005','Salida',2,22,'','Venta a consultorio particular'],
+    ['MED-008','Salida',2,20,'Paola Cruz','Uso interno, área de urgencias'],
+    ['MED-002','Entrada',6,19,'Jorge Ramírez',''],
+    ['MED-011','Salida',1,17,'','Venta a hospital regional'],
+    ['MED-006','Entrada',4,15,'Jorge Ramírez','Reposición mensual'],
+    ['MED-004','Salida',1,13,'Paola Cruz',''],
+    ['MED-007','Entrada',3,11,'',''],
+    ['MED-012','Salida',2,9,'Paola Cruz','Venta a clínica dental'],
+    ['MED-010','Entrada',3,7,'Jorge Ramírez',''],
+    ['MED-003','Salida',2,5,'','Venta a clínica Santa Fe'],
+    ['MED-001','Salida',1,3,'Paola Cruz','Uso interno'],
+    ['MED-009','Salida',4,1,'','Venta a spa médico'],
+  ];
+  const movimientos = movPlantilla.map((m,i)=>({
+    id:'MOV-'+String(i+1).padStart(4,'0'),
+    producto:m[0], tipo:m[1], cantidad:m[2], fecha:fechaHaceDias(m[3], 9+ (i%7)),
+    responsable:m[4], nota:m[5],
+  }));
+  return {categorias, proveedores, productos, movimientos};
+}
+
+/* ============================================================
+   ========== DataService (localStorage + seed) ==========
+   ============================================================ */
+const DataService = (function(){
+  const CLAVE = 'medInventoryDB';
+  let db = null;
+
+  function cargar(){
+    const crudo = localStorage.getItem(CLAVE);
+    if(crudo){
+      try{ db = JSON.parse(crudo); return db; }catch(e){ /* corrupto, recargar seed */ }
+    }
+    db = construirSeed();
+    guardar();
+    return db;
+  }
+  function guardar(){
+    localStorage.setItem(CLAVE, JSON.stringify(db));
+    db._ultimaActualizacion = new Date().toISOString();
+    localStorage.setItem(CLAVE, JSON.stringify(db));
+  }
+  function obtener(){ return db; }
+  function restablecerDemo(){
+    db = construirSeed();
+    guardar();
+  }
+  function reemplazarTodo(nuevaDb){
+    db = nuevaDb;
+    guardar();
+  }
+  return {cargar, guardar, obtener, restablecerDemo, reemplazarTodo, CLAVE};
+})();
+
+/* ============================================================
+   ========== ToastService (notificaciones) ==========
+   ============================================================ */
+const ToastService = (function(){
+  const contenedor = ()=>document.getElementById('toastContenedor');
+  const iconos = {exito:'✅', error:'⛔', advertencia:'⚠️', info:'ℹ️'};
+  function mostrar(mensaje, tipo){
+    tipo = tipo || 'info';
+    const el = document.createElement('div');
+    el.className = 'toast ' + tipo;
+    el.innerHTML = `<span class="toast-icono">${iconos[tipo]||iconos.info}</span>
+      <span class="toast-texto">${escapeHtml(mensaje)}</span>
+      <button class="toast-cerrar" aria-label="Cerrar notificación">✕</button>`;
+    contenedor().appendChild(el);
+    const quitar = ()=>{
+      el.classList.add('saliendo');
+      setTimeout(()=>el.remove(), 220);
+    };
+    el.querySelector('.toast-cerrar').addEventListener('click', quitar);
+    setTimeout(quitar, 3800);
+  }
+  return {
+    exito:(m)=>mostrar(m,'exito'),
+    error:(m)=>mostrar(m,'error'),
+    advertencia:(m)=>mostrar(m,'advertencia'),
+    info:(m)=>mostrar(m,'info'),
+  };
+})();
+
+/* ============================================================
+   ========== UIService (navegación, tema, modales, dashboard) ==========
+   ============================================================ */
+const UIService = (function(){
+
+  const titulos = {
+    dashboard:'Dashboard', inventario:'Inventario', movimientos:'Movimientos',
+    categorias:'Categorías', proveedores:'Proveedores', reportes:'Reportes',
+  };
+
+  function irASeccion(nombre){
+    document.querySelectorAll('.seccion').forEach(s=>s.classList.remove('activa'));
+    document.getElementById('seccion-'+nombre).classList.add('activa');
+    document.querySelectorAll('.nav-link').forEach(a=>a.classList.toggle('activo', a.dataset.seccion===nombre));
+    document.getElementById('topbarTitulo').textContent = titulos[nombre] || nombre;
+    cerrarSidebarMovil();
+    if(nombre==='dashboard') renderizarDashboard();
+    if(nombre==='inventario') InventoryController.render();
+    if(nombre==='movimientos') MovementController.render();
+    if(nombre==='categorias') CategoryController.render();
+    if(nombre==='proveedores') SupplierController.render();
+    if(nombre==='reportes') ReportService.renderTodo();
+  }
+
+  function initNavegacion(){
+    document.querySelectorAll('.nav-link').forEach(a=>{
+      a.addEventListener('click', e=>{ e.preventDefault(); irASeccion(a.dataset.seccion); });
+    });
+  }
+
+  function abrirSidebarMovil(){
+    document.getElementById('sidebar').classList.add('abierto');
+    document.getElementById('overlaySidebar').classList.add('mostrar');
+  }
+  function cerrarSidebarMovil(){
+    document.getElementById('sidebar').classList.remove('abierto');
+    document.getElementById('overlaySidebar').classList.remove('mostrar');
+  }
+  function initSidebarMovil(){
+    document.getElementById('btnHamburguesa').addEventListener('click', abrirSidebarMovil);
+    document.getElementById('btnCerrarSidebar').addEventListener('click', cerrarSidebarMovil);
+    document.getElementById('overlaySidebar').addEventListener('click', cerrarSidebarMovil);
+  }
+
+  function initTema(){
+    const guardado = localStorage.getItem('medInventoryTema') || 'claro';
+    aplicarTema(guardado);
+    document.getElementById('btnTema').addEventListener('click', ()=>{
+      const actual = document.documentElement.getAttribute('data-theme')==='oscuro' ? 'claro':'oscuro';
+      aplicarTema(actual);
+      localStorage.setItem('medInventoryTema', actual);
+    });
+  }
+  function aplicarTema(tema){
+    if(tema==='oscuro'){
+      document.documentElement.setAttribute('data-theme','oscuro');
+      document.getElementById('iconoTema').textContent='☀️';
+      document.getElementById('textoTema').textContent='Claro';
+    }else{
+      document.documentElement.removeAttribute('data-theme');
+      document.getElementById('iconoTema').textContent='🌙';
+      document.getElementById('textoTema').textContent='Oscuro';
+    }
+  }
+
+  function actualizarRelojTopbar(){
+    const el = document.getElementById('topbarFecha');
+    const ahora = new Date();
+    el.textContent = ahora.toLocaleDateString('es-MX',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}) +
+      ' · ' + ahora.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  }
+
+  function actualizarResumenTopbar(){
+    const db = DataService.obtener();
+    document.getElementById('resumenProductos').textContent = db.productos.length;
+    const bajos = db.productos.filter(p=>nivelStock(p)!=='suficiente').length;
+    document.getElementById('resumenStockBajo').textContent = bajos;
+  }
+
+  function nivelStock(p){
+    if(p.cantidad<=2) return 'critico';
+    if(p.cantidad<=p.stockMin) return 'bajo';
+    return 'suficiente';
+  }
+  function badgeStock(p){
+    const nivel = nivelStock(p);
+    if(nivel==='critico') return `<span class="badge badge-rojo">🔴 Crítico (${p.cantidad})</span>`;
+    if(nivel==='bajo') return `<span class="badge badge-amarillo">🟡 Bajo (${p.cantidad})</span>`;
+    return `<span class="badge badge-verde">🟢 Suficiente (${p.cantidad})</span>`;
+  }
+
+  /* ----- MODALES ----- */
+  function abrirModal(id){
+    document.getElementById(id).classList.add('abierto');
+    document.body.style.overflow='hidden';
+  }
+  function cerrarModal(id){
+    document.getElementById(id).classList.remove('abierto');
+    const abiertos = document.querySelectorAll('.modal-overlay.abierto');
+    if(abiertos.length===0) document.body.style.overflow='';
+  }
+  function cerrarTodosModales(){
+    document.querySelectorAll('.modal-overlay.abierto').forEach(m=>m.classList.remove('abierto'));
+    document.body.style.overflow='';
+  }
+  function initModales(){
+    document.querySelectorAll('[data-cerrar-modal]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const overlay = btn.closest('.modal-overlay');
+        if(overlay) cerrarModal(overlay.id);
+      });
+    });
+    document.querySelectorAll('.modal-overlay').forEach(ov=>{
+      ov.addEventListener('click', e=>{ if(e.target===ov) cerrarModal(ov.id); });
+    });
+    document.addEventListener('keydown', e=>{
+      if(e.key==='Escape') cerrarTodosModales();
+    });
+  }
+
+  let accionConfirmar = null;
+  function pedirConfirmacion(texto, callback){
+    document.getElementById('textoConfirmacion').textContent = texto;
+    accionConfirmar = callback;
+    abrirModal('modalConfirmacion');
+  }
+  function initConfirmacion(){
+    document.getElementById('btnConfirmarAccion').addEventListener('click', ()=>{
+      if(typeof accionConfirmar === 'function') accionConfirmar();
+      cerrarModal('modalConfirmacion');
+      accionConfirmar = null;
+    });
+  }
+
+  /* ----- Validación de campos ----- */
+  function marcarInvalido(campoId, mensaje){
+    const campo = document.getElementById(campoId);
+    campo.classList.add('invalido');
+    const err = campo.querySelector('.mensaje-error');
+    if(err) err.textContent = mensaje;
+  }
+  function limpiarInvalido(campoId){
+    const campo = document.getElementById(campoId);
+    campo.classList.remove('invalido');
+    const err = campo.querySelector('.mensaje-error');
+    if(err) err.textContent='';
+  }
+  function limpiarTodosInvalidos(formSelector){
+    document.querySelectorAll(formSelector+' .campo').forEach(c=>{
+      c.classList.remove('invalido');
+      const err = c.querySelector('.mensaje-error');
+      if(err) err.textContent='';
+    });
+  }
+
+  /* ----- DASHBOARD ----- */
+  function renderizarDashboard(){
+    const db = DataService.obtener();
+    const productos = db.productos;
+    const totalProductos = productos.length;
+    const valorTotal = productos.reduce((s,p)=>s+p.precio*p.cantidad,0);
+    const stockBajo = productos.filter(p=>nivelStock(p)!=='suficiente').length;
+    const totalMovs = db.movimientos.length;
+    const criticos = productos.filter(p=>p.cantidad<=2);
+
+    document.getElementById('tarjetasDashboard').innerHTML = `
+      <div class="card card-stat"><div class="icono-stat">📦</div><div><div class="valor">${totalProductos}</div><div class="etiqueta">Total de productos</div></div></div>
+      <div class="card card-stat stat-exito"><div class="icono-stat">💰</div><div><div class="valor">${formatoMoneda(valorTotal)}</div><div class="etiqueta">Valor total del inventario</div></div></div>
+      <div class="card card-stat stat-alerta"><div class="icono-stat">⚠️</div><div><div class="valor">${stockBajo}</div><div class="etiqueta">Productos con stock bajo</div></div></div>
+      <div class="card card-stat"><div class="icono-stat">🔄</div><div><div class="valor">${totalMovs}</div><div class="etiqueta">Movimientos registrados</div></div></div>
+    `;
+
+    const bannerEl = document.getElementById('bannerCritico');
+    if(criticos.length){
+      bannerEl.innerHTML = `<div class="banner-alerta"><span class="icono">🚨</span>
+        <div><strong>Stock crítico:</strong> ${criticos.length} producto(s) con 2 unidades o menos —
+        ${criticos.map(p=>escapeHtml(p.nombre)).join(', ')}.</div></div>`;
+    } else { bannerEl.innerHTML=''; }
+
+    // gráfico de barras: top 5 por cantidad
+    const top5 = [...productos].sort((a,b)=>b.cantidad-a.cantidad).slice(0,5);
+    const maxCant = Math.max(...top5.map(p=>p.cantidad), 1);
+    document.getElementById('graficoBarras').innerHTML = top5.map(p=>`
+      <div class="barra-grupo">
+        <div class="barra" style="height:${Math.max((p.cantidad/maxCant)*100,4)}%">
+          <span class="valor-barra">${p.cantidad}</span>
+        </div>
+        <div class="barra-etiqueta">${escapeHtml(p.nombre)}</div>
+      </div>`).join('') || '<p style="color:var(--texto-sec);font-size:.85rem;">Sin productos registrados.</p>';
+
+    // últimos 5 movimientos
+    const ultimos = [...db.movimientos].sort((a,b)=>new Date(b.fecha)-new Date(a.fecha)).slice(0,5);
+    document.getElementById('listaMovsRapida').innerHTML = ultimos.map(m=>{
+      const prod = productos.find(p=>p.id===m.producto);
+      return `<li><span>${escapeHtml(prod?prod.nombre:m.producto)}</span>
+        <span class="mov-tipo-tag ${m.tipo==='Entrada'?'entrada':'salida'}">${m.tipo==='Entrada'?'⬆️':'⬇️'} ${m.cantidad}</span></li>`;
+    }).join('') || '<li>Sin movimientos registrados.</li>';
+
+    poblarSelectSimulador();
+    actualizarResumenTopbar();
+    document.getElementById('ultimaActualizacion').textContent = db._ultimaActualizacion ? formatoFechaHora(db._ultimaActualizacion) : formatoFechaHora(new Date().toISOString());
+  }
+
+  function poblarSelectSimulador(){
+    const db = DataService.obtener();
+    const sel = document.getElementById('simProducto');
+    sel.innerHTML = db.productos.map(p=>`<option value="${p.id}">${escapeHtml(p.nombre)} (${p.cantidad} en stock)</option>`).join('');
+  }
+
+  function initSimulador(){
+    document.getElementById('btnSimular').addEventListener('click', ()=>{
+      const db = DataService.obtener();
+      const prodId = document.getElementById('simProducto').value;
+      const cantidad = parseInt(document.getElementById('simCantidad').value,10) || 0;
+      const prod = db.productos.find(p=>p.id===prodId);
+      const resultadoEl = document.getElementById('simuladorResultado');
+      if(!prod){ resultadoEl.classList.remove('mostrar'); return; }
+      const restante = prod.cantidad - cantidad;
+      resultadoEl.classList.add('mostrar');
+      if(restante < 0){
+        resultadoEl.classList.add('critico');
+        resultadoEl.innerHTML = `❌ No es posible: solo hay <b>${prod.cantidad}</b> unidades de "${escapeHtml(prod.nombre)}" en stock.`;
+      } else {
+        resultadoEl.classList.toggle('critico', restante<=2);
+        resultadoEl.innerHTML = `Si vendes <b>${cantidad}</b> unidad(es) de "${escapeHtml(prod.nombre)}", quedarían
+          <b>${restante}</b> unidades en stock ${restante<=2?'⚠️ (nivel crítico)':''}, con un valor restante de
+          <b>${formatoMoneda(restante*prod.precio)}</b>.`;
+      }
+    });
+  }
+
+  return {
+    irASeccion, initNavegacion, initSidebarMovil, initTema, actualizarRelojTopbar, actualizarResumenTopbar,
+    nivelStock, badgeStock, abrirModal, cerrarModal, cerrarTodosModales, initModales,
+    pedirConfirmacion, initConfirmacion, marcarInvalido, limpiarInvalido, limpiarTodosInvalidos,
+    renderizarDashboard, initSimulador, poblarSelectSimulador,
+  };
+})();
+
+/* ============================================================
+   ========== InventoryController (CRUD productos) ==========
+   ============================================================ */
+const InventoryController = (function(){
+  let pagina = 1;
+  const porPagina = 10;
+  let ordenCampo = null;
+  let ordenAsc = true;
+
+  function generarIdProducto(){
+    const db = DataService.obtener();
+    let n = db.productos.length+1;
+    let id;
+    do{ id = 'MED-'+String(n).padStart(3,'0'); n++; }while(db.productos.some(p=>p.id===id));
+    return id;
+  }
+
+  function nombreCategoria(catId){
+    const c = DataService.obtener().categorias.find(c=>c.id===catId);
+    return c ? c.nombre : '—';
+  }
+  function iconoCategoria(catId){
+    const c = DataService.obtener().categorias.find(c=>c.id===catId);
+    return c ? c.icono : '📦';
+  }
+  function nombreProveedor(provId){
+    const p = DataService.obtener().proveedores.find(p=>p.id===provId);
+    return p ? p.nombre : '—';
+  }
+
+  function poblarSelects(){
+    const db = DataService.obtener();
+    document.getElementById('prodCategoria').innerHTML = db.categorias.map(c=>`<option value="${c.id}">${c.icono} ${escapeHtml(c.nombre)}</option>`).join('');
+    document.getElementById('prodProveedor').innerHTML = db.proveedores.map(p=>`<option value="${p.id}">${escapeHtml(p.nombre)}</option>`).join('');
+    document.getElementById('filtroCategoria').innerHTML = '<option value="">Todas las categorías</option>' +
+      db.categorias.map(c=>`<option value="${c.id}">${c.icono} ${escapeHtml(c.nombre)}</option>`).join('');
+  }
+
+  function obtenerFiltrados(){
+    const db = DataService.obtener();
+    const texto = (document.getElementById('buscarProducto').value||'').toLowerCase().trim();
+    const catFiltro = document.getElementById('filtroCategoria').value;
+    const estadoFiltro = document.getElementById('filtroEstado').value;
+    const nivelFiltro = document.getElementById('filtroNivelStock').value;
+    let lista = db.productos.filter(p=>{
+      if(texto && !(p.nombre.toLowerCase().includes(texto) || p.id.toLowerCase().includes(texto))) return false;
+      if(catFiltro && p.categoria!==catFiltro) return false;
+      if(estadoFiltro && p.estado!==estadoFiltro) return false;
+      if(nivelFiltro && UIService.nivelStock(p)!==nivelFiltro) return false;
+      return true;
+    });
+    if(ordenCampo){
+      lista.sort((a,b)=>{
+        let va=a[ordenCampo], vb=b[ordenCampo];
+        if(ordenCampo==='categoria'){ va=nombreCategoria(a.categoria); vb=nombreCategoria(b.categoria); }
+        if(ordenCampo==='proveedor'){ va=nombreProveedor(a.proveedor); vb=nombreProveedor(b.proveedor); }
+        if(typeof va==='string') va=va.toLowerCase();
+        if(typeof vb==='string') vb=vb.toLowerCase();
+        if(va<vb) return ordenAsc?-1:1;
+        if(va>vb) return ordenAsc?1:-1;
+        return 0;
+      });
+    }
+    return lista;
+  }
+
+  function render(){
+    poblarSelects();
+    const filtrados = obtenerFiltrados();
+    const totalPaginas = Math.max(1, Math.ceil(filtrados.length/porPagina));
+    if(pagina>totalPaginas) pagina = totalPaginas;
+    const inicio = (pagina-1)*porPagina;
+    const pageItems = filtrados.slice(inicio, inicio+porPagina);
+
+    const tbody = document.getElementById('tablaInventarioBody');
+    const vacioEl = document.getElementById('inventarioVacio');
+    if(filtrados.length===0){
+      tbody.innerHTML='';
+      vacioEl.innerHTML = `<div class="estado-vacio"><div class="emoji-vacio">📭</div>
+        <h3>No se encontraron productos</h3><p>Ajusta los filtros de búsqueda o registra un nuevo producto en el inventario.</p></div>`;
+    } else {
+      vacioEl.innerHTML='';
+      const frag = document.createDocumentFragment();
+      pageItems.forEach(p=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><div class="celda-producto"><div class="icono-cat">${iconoCategoria(p.categoria)}</div>
+            <div><div class="nombre">${escapeHtml(p.nombre)}</div><div class="id-prod">${p.id}</div></div></div></td>
+          <td>${escapeHtml(nombreCategoria(p.categoria))}</td>
+          <td>${formatoMoneda(p.precio)}</td>
+          <td>${UIService.badgeStock(p)}</td>
+          <td>${escapeHtml(nombreProveedor(p.proveedor))}</td>
+          <td>${formatoFecha(p.fechaRegistro)}</td>
+          <td><span class="badge ${p.estado==='Activo'?'badge-verde':'badge-gris'}">${p.estado}</span></td>
+          <td><div class="acciones-tabla">
+            <button class="btn-icono" data-accion="movimiento-rapido" data-id="${p.id}" title="Registrar movimiento" aria-label="Registrar movimiento">🔄</button>
+            <button class="btn-icono" data-accion="editar" data-id="${p.id}" title="Editar" aria-label="Editar producto">✏️</button>
+            <button class="btn-icono peligro" data-accion="eliminar" data-id="${p.id}" title="Eliminar" aria-label="Eliminar producto">🗑️</button>
+          </div></td>`;
+        frag.appendChild(tr);
+      });
+      tbody.innerHTML='';
+      tbody.appendChild(frag);
+    }
+
+    document.querySelectorAll('#seccion-inventario thead th[data-orden]').forEach(th=>{
+      th.classList.toggle('orden-activo', th.dataset.orden===ordenCampo);
+      th.querySelector('.flecha-orden').textContent = th.dataset.orden===ordenCampo ? (ordenAsc?'↑':'↓') : '↕';
+    });
+
+    document.getElementById('paginacionInventario').innerHTML = renderPaginacion(pagina, totalPaginas, filtrados.length);
+    UIService.actualizarResumenTopbar();
+  }
+
+  function renderPaginacion(pag, total, totalItems){
+    if(totalItems===0) return '';
+    let botones = '';
+    for(let i=1;i<=total;i++){
+      botones += `<button class="${i===pag?'activo':''}" data-pag="${i}">${i}</button>`;
+    }
+    return `<span>Mostrando página ${pag} de ${total} (${totalItems} producto${totalItems===1?'':'s'})</span>
+      <div class="paginacion-botones">
+        <button data-pag="${pag-1}" ${pag<=1?'disabled':''} aria-label="Anterior">‹</button>
+        ${botones}
+        <button data-pag="${pag+1}" ${pag>=total?'disabled':''} aria-label="Siguiente">›</button>
+      </div>`;
+  }
+
+  function abrirNuevo(){
+    document.getElementById('formProducto').reset();
+    document.getElementById('prodId').value='';
+    document.getElementById('tituloModalProducto').textContent='➕ Nuevo producto';
+    document.getElementById('prodEstado').value='Activo';
+    UIService.limpiarTodosInvalidos('#formProducto');
+    poblarSelects();
+    UIService.abrirModal('modalProducto');
+    setTimeout(()=>document.getElementById('prodNombre').focus(),80);
+  }
+
+  function abrirEditar(id){
+    const p = DataService.obtener().productos.find(p=>p.id===id);
+    if(!p) return;
+    poblarSelects();
+    document.getElementById('prodId').value=p.id;
+    document.getElementById('prodNombre').value=p.nombre;
+    document.getElementById('prodCategoria').value=p.categoria;
+    document.getElementById('prodProveedor').value=p.proveedor;
+    document.getElementById('prodDescripcion').value=p.descripcion||'';
+    document.getElementById('prodPrecio').value=p.precio;
+    document.getElementById('prodCantidad').value=p.cantidad;
+    document.getElementById('prodStockMin').value=p.stockMin;
+    document.getElementById('prodEstado').value=p.estado;
+    document.getElementById('tituloModalProducto').textContent='✏️ Editar producto';
+    UIService.limpiarTodosInvalidos('#formProducto');
+    UIService.abrirModal('modalProducto');
+  }
+
+  function validarFormulario(){
+    let valido = true;
+    const idActual = document.getElementById('prodId').value;
+    const nombre = document.getElementById('prodNombre').value.trim();
+    const categoria = document.getElementById('prodCategoria').value;
+    const proveedor = document.getElementById('prodProveedor').value;
+    const precio = parseFloat(document.getElementById('prodPrecio').value);
+    const cantidad = parseInt(document.getElementById('prodCantidad').value,10);
+    const stockMin = parseInt(document.getElementById('prodStockMin').value,10);
+    const db = DataService.obtener();
+
+    UIService.limpiarTodosInvalidos('#formProducto');
+
+    if(!nombre){ UIService.marcarInvalido('campoNombreProd','El nombre es obligatorio.'); valido=false; }
+    else {
+      const duplicado = db.productos.some(p=>p.nombre.toLowerCase()===nombre.toLowerCase() && p.id!==idActual);
+      if(duplicado){ UIService.marcarInvalido('campoNombreProd','Ya existe un producto con este nombre.'); valido=false; }
+    }
+    if(!categoria){ UIService.marcarInvalido('campoCategoriaProd','Selecciona una categoría.'); valido=false; }
+    if(!proveedor){ UIService.marcarInvalido('campoProveedorProd','Selecciona un proveedor.'); valido=false; }
+    if(isNaN(precio) || precio<=0){ UIService.marcarInvalido('campoPrecioProd','El precio debe ser mayor a 0.'); valido=false; }
+    if(isNaN(cantidad) || cantidad<0){ UIService.marcarInvalido('campoCantidadProd','La cantidad no puede ser negativa.'); valido=false; }
+    if(isNaN(stockMin) || stockMin<0){ UIService.marcarInvalido('campoStockMinProd','El stock mínimo no puede ser negativo.'); valido=false; }
+
+    return valido ? {nombre, categoria, proveedor, precio, cantidad, stockMin} : null;
+  }
+
+  function guardar(){
+    const datos = validarFormulario();
+    if(!datos) return;
+    const db = DataService.obtener();
+    const idActual = document.getElementById('prodId').value;
+    const descripcion = document.getElementById('prodDescripcion').value.trim();
+    const estado = document.getElementById('prodEstado').value;
+
+    if(idActual){
+      const p = db.productos.find(p=>p.id===idActual);
+      Object.assign(p, datos, {descripcion, estado});
+      ToastService.exito(`Producto "${datos.nombre}" actualizado correctamente.`);
+    } else {
+      db.productos.push({
+        id: generarIdProducto(), ...datos, descripcion, estado,
+        fechaRegistro: new Date().toISOString(),
+      });
+      ToastService.exito(`Producto "${datos.nombre}" agregado al inventario.`);
+    }
+    DataService.guardar();
+    UIService.cerrarModal('modalProducto');
+    render();
+  }
+
+  function eliminar(id){
+    const p = DataService.obtener().productos.find(p=>p.id===id);
+    if(!p) return;
+    UIService.pedirConfirmacion(`¿Eliminar el producto "${p.nombre}" (${p.id})? Esta acción no se puede deshacer.`, ()=>{
+      const db = DataService.obtener();
+      db.productos = db.productos.filter(x=>x.id!==id);
+      DataService.guardar();
+      ToastService.exito(`Producto "${p.nombre}" eliminado.`);
+      render();
+    });
+  }
+
+  function initEventos(){
+    document.getElementById('btnNuevoProducto').addEventListener('click', abrirNuevo);
+    document.getElementById('fabAccion').addEventListener('click', ()=>{
+      const activa = document.querySelector('.seccion.activa').id;
+      if(activa==='seccion-inventario') abrirNuevo();
+      else if(activa==='seccion-movimientos') MovementController.abrirNuevo();
+      else if(activa==='seccion-categorias') CategoryController.abrirNuevo();
+      else if(activa==='seccion-proveedores') SupplierController.abrirNuevo();
+      else abrirNuevo();
+    });
+    document.getElementById('btnGuardarProducto').addEventListener('click', guardar);
+
+    document.getElementById('tablaInventarioBody').addEventListener('click', e=>{
+      const btn = e.target.closest('button[data-accion]');
+      if(!btn) return;
+      const id = btn.dataset.id;
+      if(btn.dataset.accion==='editar') abrirEditar(id);
+      if(btn.dataset.accion==='eliminar') eliminar(id);
+      if(btn.dataset.accion==='movimiento-rapido') MovementController.abrirNuevo(id);
+    });
+
+    document.getElementById('buscarProducto').addEventListener('input', debounce(()=>{ pagina=1; render(); },150));
+    document.getElementById('filtroCategoria').addEventListener('change', ()=>{ pagina=1; render(); });
+    document.getElementById('filtroEstado').addEventListener('change', ()=>{ pagina=1; render(); });
+    document.getElementById('filtroNivelStock').addEventListener('change', ()=>{ pagina=1; render(); });
+
+    document.querySelectorAll('#seccion-inventario thead th[data-orden]').forEach(th=>{
+      th.addEventListener('click', ()=>{
+        const campo = th.dataset.orden;
+        if(ordenCampo===campo) ordenAsc=!ordenAsc; else { ordenCampo=campo; ordenAsc=true; }
+        render();
+      });
+    });
+
+    document.getElementById('paginacionInventario').addEventListener('click', e=>{
+      const btn = e.target.closest('button[data-pag]');
+      if(!btn || btn.disabled) return;
+      pagina = parseInt(btn.dataset.pag,10);
+      render();
+    });
+  }
+
+  return {render, initEventos, abrirNuevo, abrirEditar, eliminar, generarIdProducto, nombreCategoria, nombreProveedor, iconoCategoria};
+})();
+
+/* ============================================================
+   ========== MovementController (entradas/salidas) ==========
+   ============================================================ */
+const MovementController = (function(){
+  let pagina = 1;
+  const porPagina = 10;
+  let ordenCampo = 'fecha';
+  let ordenAsc = false;
+
+  function generarIdMovimiento(){
+    const db = DataService.obtener();
+    let n = db.movimientos.length+1;
+    let id;
+    do{ id = 'MOV-'+String(n).padStart(4,'0'); n++; }while(db.movimientos.some(m=>m.id===id));
+    return id;
+  }
+
+  function poblarDatalist(){
+    const db = DataService.obtener();
+    document.getElementById('listaProductosMov').innerHTML = db.productos.map(p=>
+      `<option data-id="${p.id}" value="${escapeHtml(p.nombre)} (${p.id})"></option>`).join('');
+  }
+
+  function obtenerFiltrados(){
+    const db = DataService.obtener();
+    const texto = (document.getElementById('buscarMovimiento').value||'').toLowerCase().trim();
+    const tipoFiltro = document.getElementById('filtroTipoMov').value;
+    const desde = document.getElementById('filtroFechaInicioMov').value;
+    const hasta = document.getElementById('filtroFechaFinMov').value;
+    let lista = db.movimientos.filter(m=>{
+      const prod = db.productos.find(p=>p.id===m.producto);
+      const nombreProd = prod?prod.nombre:m.producto;
+      if(texto && !(nombreProd.toLowerCase().includes(texto) || m.id.toLowerCase().includes(texto))) return false;
+      if(tipoFiltro && m.tipo!==tipoFiltro) return false;
+      if(desde && m.fecha.slice(0,10) < desde) return false;
+      if(hasta && m.fecha.slice(0,10) > hasta) return false;
+      return true;
+    });
+    lista.sort((a,b)=>{
+      let va=a[ordenCampo], vb=b[ordenCampo];
+      if(ordenCampo==='producto'){
+        va = (db.productos.find(p=>p.id===a.producto)||{}).nombre || a.producto;
+        vb = (db.productos.find(p=>p.id===b.producto)||{}).nombre || b.producto;
+      }
+      if(typeof va==='string') va=va.toLowerCase();
+      if(typeof vb==='string') vb=vb.toLowerCase();
+      if(va<vb) return ordenAsc?-1:1;
+      if(va>vb) return ordenAsc?1:-1;
+      return 0;
+    });
+    return lista;
+  }
+
+  function render(){
+    poblarDatalist();
+    const db = DataService.obtener();
+    const filtrados = obtenerFiltrados();
+    const totalPaginas = Math.max(1, Math.ceil(filtrados.length/porPagina));
+    if(pagina>totalPaginas) pagina=totalPaginas;
+    const inicio = (pagina-1)*porPagina;
+    const pageItems = filtrados.slice(inicio, inicio+porPagina);
+
+    const tbody = document.getElementById('tablaMovimientosBody');
+    const vacioEl = document.getElementById('movimientosVacio');
+    if(filtrados.length===0){
+      tbody.innerHTML='';
+      vacioEl.innerHTML = `<div class="estado-vacio"><div class="emoji-vacio">🔄</div>
+        <h3>Sin movimientos</h3><p>No hay movimientos que coincidan con los filtros. Registra una entrada o salida para comenzar.</p></div>`;
+    } else {
+      vacioEl.innerHTML='';
+      const frag = document.createDocumentFragment();
+      pageItems.forEach(m=>{
+        const prod = db.productos.find(p=>p.id===m.producto);
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${m.id}</td>
+          <td>${escapeHtml(prod?prod.nombre:m.producto)}</td>
+          <td><span class="mov-tipo-tag ${m.tipo==='Entrada'?'entrada':'salida'}">${m.tipo==='Entrada'?'⬆️ Entrada':'⬇️ Salida'}</span></td>
+          <td>${m.cantidad}</td>
+          <td>${formatoFechaHora(m.fecha)}</td>
+          <td>${escapeHtml(m.responsable)||'<span style="color:var(--texto-sec)">—</span>'}</td>
+          <td>${escapeHtml(m.nota)||'<span style="color:var(--texto-sec)">—</span>'}</td>`;
+        frag.appendChild(tr);
+      });
+      tbody.innerHTML='';
+      tbody.appendChild(frag);
+    }
+
+    document.querySelectorAll('#seccion-movimientos thead th[data-orden]').forEach(th=>{
+      th.classList.toggle('orden-activo', th.dataset.orden===ordenCampo);
+      th.querySelector('.flecha-orden').textContent = th.dataset.orden===ordenCampo ? (ordenAsc?'↑':'↓') : '↕';
+    });
+
+    document.getElementById('paginacionMovimientos').innerHTML = InventoryController._renderPaginacionExterna
+      ? '' : renderPaginacion(pagina, totalPaginas, filtrados.length);
+  }
+
+  function renderPaginacion(pag, total, totalItems){
+    if(totalItems===0) return '';
+    let botones='';
+    for(let i=1;i<=total;i++) botones += `<button class="${i===pag?'activo':''}" data-pag="${i}">${i}</button>`;
+    return `<span>Mostrando página ${pag} de ${total} (${totalItems} movimiento${totalItems===1?'':'s'})</span>
+      <div class="paginacion-botones">
+        <button data-pag="${pag-1}" ${pag<=1?'disabled':''} aria-label="Anterior">‹</button>
+        ${botones}
+        <button data-pag="${pag+1}" ${pag>=total?'disabled':''} aria-label="Siguiente">›</button>
+      </div>`;
+  }
+
+  function abrirNuevo(productoIdPreseleccionado){
+    document.getElementById('formMovimiento').reset();
+    document.getElementById('movProductoId').value='';
+    document.getElementById('ayudaStockMov').textContent='';
+    UIService.limpiarTodosInvalidos('#formMovimiento');
+    poblarDatalist();
+    if(productoIdPreseleccionado){
+      const prod = DataService.obtener().productos.find(p=>p.id===productoIdPreseleccionado);
+      if(prod){
+        document.getElementById('movProductoBusqueda').value = `${prod.nombre} (${prod.id})`;
+        document.getElementById('movProductoId').value = prod.id;
+        document.getElementById('ayudaStockMov').textContent = `Stock actual: ${prod.cantidad} unidades.`;
+      }
+    }
+    UIService.abrirModal('modalMovimiento');
+    setTimeout(()=>document.getElementById('movProductoBusqueda').focus(),80);
+  }
+
+  function sincronizarProductoSeleccionado(){
+    const valor = document.getElementById('movProductoBusqueda').value;
+    const db = DataService.obtener();
+    const match = db.productos.find(p=>valor===`${p.nombre} (${p.id})`);
+    document.getElementById('movProductoId').value = match?match.id:'';
+    document.getElementById('ayudaStockMov').textContent = match?`Stock actual: ${match.cantidad} unidades.`:'';
+  }
+
+  function validar(){
+    let valido = true;
+    UIService.limpiarTodosInvalidos('#formMovimiento');
+    const db = DataService.obtener();
+    const prodId = document.getElementById('movProductoId').value;
+    const tipo = document.getElementById('movTipo').value;
+    const cantidad = parseInt(document.getElementById('movCantidad').value,10);
+    const prod = db.productos.find(p=>p.id===prodId);
+
+    if(!prod){ UIService.marcarInvalido('campoProductoMov','Selecciona un producto válido de la lista.'); valido=false; }
+    if(isNaN(cantidad) || cantidad<=0){ UIService.marcarInvalido('campoCantidadMov','La cantidad debe ser un número mayor a 0.'); valido=false; }
+    if(prod && tipo==='Salida' && cantidad>prod.cantidad){
+      UIService.marcarInvalido('campoCantidadMov', `Solo hay ${prod.cantidad} unidades disponibles.`);
+      valido=false;
+    }
+    return valido ? {prod, tipo, cantidad} : null;
+  }
+
+  function guardar(){
+    const datos = validar();
+    if(!datos) return;
+    const db = DataService.obtener();
+    const responsable = document.getElementById('movResponsable').value.trim();
+    const nota = document.getElementById('movNota').value.trim();
+
+    const mov = {
+      id: generarIdMovimiento(), producto: datos.prod.id, tipo: datos.tipo,
+      cantidad: datos.cantidad, fecha: new Date().toISOString(), responsable, nota,
+    };
+    db.movimientos.push(mov);
+    if(datos.tipo==='Entrada') datos.prod.cantidad += datos.cantidad;
+    else datos.prod.cantidad -= datos.cantidad;
+    DataService.guardar();
+
+    ToastService.exito(`Movimiento ${mov.id} registrado: ${datos.tipo} de ${datos.cantidad} unidad(es) de "${datos.prod.nombre}".`);
+    if(UIService.nivelStock(datos.prod)!=='suficiente'){
+      ToastService.advertencia(`El producto "${datos.prod.nombre}" quedó con stock ${UIService.nivelStock(datos.prod)==='critico'?'crítico':'bajo'} (${datos.prod.cantidad} unidades).`);
+    }
+    UIService.cerrarModal('modalMovimiento');
+    render();
+    if(document.getElementById('seccion-inventario').classList.contains('activa')) InventoryController.render();
+    if(document.getElementById('seccion-dashboard').classList.contains('activa')) UIService.renderizarDashboard();
+  }
+
+  function initEventos(){
+    document.getElementById('btnNuevoMovimiento').addEventListener('click', ()=>abrirNuevo());
+    document.getElementById('btnGuardarMovimiento').addEventListener('click', guardar);
+    document.getElementById('movProductoBusqueda').addEventListener('input', sincronizarProductoSeleccionado);
+    document.getElementById('buscarMovimiento').addEventListener('input', debounce(()=>{ pagina=1; render(); },150));
+    document.getElementById('filtroTipoMov').addEventListener('change', ()=>{ pagina=1; render(); });
+    document.getElementById('filtroFechaInicioMov').addEventListener('change', ()=>{ pagina=1; render(); });
+    document.getElementById('filtroFechaFinMov').addEventListener('change', ()=>{ pagina=1; render(); });
+
+    document.querySelectorAll('#seccion-movimientos thead th[data-orden]').forEach(th=>{
+      th.addEventListener('click', ()=>{
+        const campo = th.dataset.orden;
+        if(ordenCampo===campo) ordenAsc=!ordenAsc; else { ordenCampo=campo; ordenAsc=true; }
+        render();
+      });
+    });
+    document.getElementById('paginacionMovimientos').addEventListener('click', e=>{
+      const btn = e.target.closest('button[data-pag]');
+      if(!btn||btn.disabled) return;
+      pagina = parseInt(btn.dataset.pag,10);
+      render();
+    });
+  }
+
+  return {render, initEventos, abrirNuevo, generarIdMovimiento};
+})();
+
+/* ============================================================
+   ========== CategoryController (CRUD categorías) ==========
+   ============================================================ */
+const CategoryController = (function(){
+
+  function generarIdCategoria(){
+    const db = DataService.obtener();
+    let n = db.categorias.length+1;
+    let id;
+    do{ id='cat-'+n; n++; }while(db.categorias.some(c=>c.id===id));
+    return id;
+  }
+
+  function contarProductos(catId){
+    return DataService.obtener().productos.filter(p=>p.categoria===catId).length;
+  }
+
+  function render(){
+    const db = DataService.obtener();
+    const cont = document.getElementById('rejillaCategorias');
+    if(db.categorias.length===0){
+      cont.innerHTML = `<div class="estado-vacio"><div class="emoji-vacio">🏷️</div><h3>No hay categorías</h3><p>Crea tu primera categoría de producto.</p></div>`;
+      return;
+    }
+    cont.innerHTML = db.categorias.map(c=>{
+      const num = contarProductos(c.id);
+      return `<div class="card-categoria">
+        <div class="cabecera-cat">
+          <div class="emoji-cat" style="background:${c.color}22;color:${c.color};">${c.icono}</div>
+          <div><h3>${escapeHtml(c.nombre)}</h3></div>
+        </div>
+        <p>${escapeHtml(c.descripcion)||'Sin descripción.'}</p>
+        <div class="footer-cat">
+          <span>${num} producto${num===1?'':'s'}</span>
+          <div class="acciones-tabla">
+            <button class="btn-icono" data-accion="editar" data-id="${c.id}" title="Editar" aria-label="Editar categoría">✏️</button>
+            <button class="btn-icono peligro" data-accion="eliminar" data-id="${c.id}" title="Eliminar" aria-label="Eliminar categoría">🗑️</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function abrirNuevo(){
+    document.getElementById('formCategoria').reset();
+    document.getElementById('catId').value='';
+    document.getElementById('catColor').value='#2e86c1';
+    document.getElementById('tituloModalCategoria').textContent='➕ Nueva categoría';
+    UIService.limpiarTodosInvalidos('#formCategoria');
+    UIService.abrirModal('modalCategoria');
+    setTimeout(()=>document.getElementById('catNombre').focus(),80);
+  }
+
+  function abrirEditar(id){
+    const c = DataService.obtener().categorias.find(c=>c.id===id);
+    if(!c) return;
+    document.getElementById('catId').value=c.id;
+    document.getElementById('catNombre').value=c.nombre;
+    document.getElementById('catDescripcion').value=c.descripcion||'';
+    document.getElementById('catIcono').value=c.icono||'📦';
+    document.getElementById('catColor').value=c.color||'#2e86c1';
+    document.getElementById('tituloModalCategoria').textContent='✏️ Editar categoría';
+    UIService.limpiarTodosInvalidos('#formCategoria');
+    UIService.abrirModal('modalCategoria');
+  }
+
+  function guardar(){
+    const db = DataService.obtener();
+    const idActual = document.getElementById('catId').value;
+    const nombre = document.getElementById('catNombre').value.trim();
+    UIService.limpiarTodosInvalidos('#formCategoria');
+    if(!nombre){ UIService.marcarInvalido('campoNombreCat','El nombre es obligatorio.'); return; }
+    const duplicado = db.categorias.some(c=>c.nombre.toLowerCase()===nombre.toLowerCase() && c.id!==idActual);
+    if(duplicado){ UIService.marcarInvalido('campoNombreCat','Ya existe una categoría con este nombre.'); return; }
+
+    const descripcion = document.getElementById('catDescripcion').value.trim();
+    const icono = document.getElementById('catIcono').value.trim()||'📦';
+    const color = document.getElementById('catColor').value;
+
+    if(idActual){
+      const c = db.categorias.find(c=>c.id===idActual);
+      Object.assign(c, {nombre, descripcion, icono, color});
+      ToastService.exito(`Categoría "${nombre}" actualizada.`);
+    } else {
+      db.categorias.push({id:generarIdCategoria(), nombre, descripcion, icono, color});
+      ToastService.exito(`Categoría "${nombre}" creada.`);
+    }
+    DataService.guardar();
+    UIService.cerrarModal('modalCategoria');
+    render();
+  }
+
+  function eliminar(id){
+    const c = DataService.obtener().categorias.find(c=>c.id===id);
+    if(!c) return;
+    const num = contarProductos(id);
+    if(num>0){
+      ToastService.error(`No es posible eliminar "${c.nombre}": tiene ${num} producto(s) asociado(s). Reasigna esos productos a otra categoría primero.`);
+      return;
+    }
+    UIService.pedirConfirmacion(`¿Eliminar la categoría "${c.nombre}"? Esta acción no se puede deshacer.`, ()=>{
+      const db = DataService.obtener();
+      db.categorias = db.categorias.filter(x=>x.id!==id);
+      DataService.guardar();
+      ToastService.exito(`Categoría "${c.nombre}" eliminada.`);
+      render();
+    });
+  }
+
+  function initEventos(){
+    document.getElementById('btnNuevaCategoria').addEventListener('click', abrirNuevo);
+    document.getElementById('btnGuardarCategoria').addEventListener('click', guardar);
+    document.getElementById('rejillaCategorias').addEventListener('click', e=>{
+      const btn = e.target.closest('button[data-accion]');
+      if(!btn) return;
+      if(btn.dataset.accion==='editar') abrirEditar(btn.dataset.id);
+      if(btn.dataset.accion==='eliminar') eliminar(btn.dataset.id);
+    });
+  }
+
+  return {render, initEventos, abrirNuevo};
+})();
+
+/* ============================================================
+   ========== SupplierController (CRUD proveedores) ==========
+   ============================================================ */
+const SupplierController = (function(){
+
+  function generarIdProveedor(){
+    const db = DataService.obtener();
+    let n = db.proveedores.length+1;
+    let id;
+    do{ id='prov-'+n; n++; }while(db.proveedores.some(p=>p.id===id));
+    return id;
+  }
+
+  function render(){
+    const db = DataService.obtener();
+    const texto = (document.getElementById('buscarProveedor').value||'').toLowerCase().trim();
+    const lista = db.proveedores.filter(p=>!texto || p.nombre.toLowerCase().includes(texto) || (p.contacto||'').toLowerCase().includes(texto));
+    const cont = document.getElementById('rejillaProveedores');
+    if(lista.length===0){
+      cont.innerHTML = `<div class="estado-vacio"><div class="emoji-vacio">🚚</div><h3>No hay proveedores</h3><p>Registra tu primer proveedor de mobiliario médico.</p></div>`;
+      return;
+    }
+    cont.innerHTML = lista.map(p=>`
+      <div class="card-proveedor">
+        <h3>${escapeHtml(p.nombre)}</h3>
+        <div class="contacto-prov">${escapeHtml(p.contacto)||'Sin contacto asignado'}</div>
+        <div class="datos-prov">
+          <div><span>📞</span> ${escapeHtml(p.telefono)||'—'}</div>
+          <div><span>✉️</span> ${escapeHtml(p.email)||'—'}</div>
+          <div><span>📍</span> ${escapeHtml(p.direccion)||'—'}</div>
+          <div><span>⏱️</span> Entrega promedio: ${p.entrega!==undefined && p.entrega!==null && p.entrega!=='' ? p.entrega+' días' : '—'}</div>
+        </div>
+        <div class="tags-lista">${(p.productos||[]).map(t=>`<span class="tag-mini">${escapeHtml(t)}</span>`).join('')}</div>
+        <div class="acciones-tabla" style="margin-top:12px;">
+          <button class="btn-icono" data-accion="editar" data-id="${p.id}" title="Editar" aria-label="Editar proveedor">✏️</button>
+          <button class="btn-icono peligro" data-accion="eliminar" data-id="${p.id}" title="Eliminar" aria-label="Eliminar proveedor">🗑️</button>
+        </div>
+      </div>`).join('');
+  }
+
+  function abrirNuevo(){
+    document.getElementById('formProveedor').reset();
+    document.getElementById('provId').value='';
+    document.getElementById('tituloModalProveedor').textContent='➕ Nuevo proveedor';
+    UIService.limpiarTodosInvalidos('#formProveedor');
+    UIService.abrirModal('modalProveedor');
+    setTimeout(()=>document.getElementById('provNombre').focus(),80);
+  }
+
+  function abrirEditar(id){
+    const p = DataService.obtener().proveedores.find(p=>p.id===id);
+    if(!p) return;
+    document.getElementById('provId').value=p.id;
+    document.getElementById('provNombre').value=p.nombre;
+    document.getElementById('provContacto').value=p.contacto||'';
+    document.getElementById('provTelefono').value=p.telefono||'';
+    document.getElementById('provEmail').value=p.email||'';
+    document.getElementById('provEntrega').value=p.entrega!==undefined?p.entrega:'';
+    document.getElementById('provDireccion').value=p.direccion||'';
+    document.getElementById('provProductos').value=(p.productos||[]).join(', ');
+    document.getElementById('tituloModalProveedor').textContent='✏️ Editar proveedor';
+    UIService.limpiarTodosInvalidos('#formProveedor');
+    UIService.abrirModal('modalProveedor');
+  }
+
+  function validarEmail(email){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email); }
+  function validarTelefono(tel){ return /^[0-9+\-\s()]{7,}$/.test(tel); }
+
+  function guardar(){
+    const db = DataService.obtener();
+    const idActual = document.getElementById('provId').value;
+    const nombre = document.getElementById('provNombre').value.trim();
+    const telefono = document.getElementById('provTelefono').value.trim();
+    const email = document.getElementById('provEmail').value.trim();
+    let valido = true;
+    UIService.limpiarTodosInvalidos('#formProveedor');
+
+    if(!nombre){ UIService.marcarInvalido('campoNombreProv','El nombre de la empresa es obligatorio.'); valido=false; }
+    if(!telefono || !validarTelefono(telefono)){ UIService.marcarInvalido('campoTelefonoProv','Ingresa un teléfono válido.'); valido=false; }
+    if(!email || !validarEmail(email)){ UIService.marcarInvalido('campoEmailProv','Ingresa un correo electrónico válido.'); valido=false; }
+    if(!valido) return;
+
+    const contacto = document.getElementById('provContacto').value.trim();
+    const entregaVal = document.getElementById('provEntrega').value;
+    const entrega = entregaVal===''?null:parseInt(entregaVal,10);
+    const direccion = document.getElementById('provDireccion').value.trim();
+    const productos = document.getElementById('provProductos').value.split(',').map(s=>s.trim()).filter(Boolean);
+
+    if(idActual){
+      const p = db.proveedores.find(p=>p.id===idActual);
+      Object.assign(p, {nombre, contacto, telefono, email, entrega, direccion, productos});
+      ToastService.exito(`Proveedor "${nombre}" actualizado.`);
+    } else {
+      db.proveedores.push({id:generarIdProveedor(), nombre, contacto, telefono, email, entrega, direccion, productos});
+      ToastService.exito(`Proveedor "${nombre}" registrado.`);
+    }
+    DataService.guardar();
+    UIService.cerrarModal('modalProveedor');
+    render();
+  }
+
+  function eliminar(id){
+    const p = DataService.obtener().proveedores.find(p=>p.id===id);
+    if(!p) return;
+    const enUso = DataService.obtener().productos.filter(prod=>prod.proveedor===id).length;
+    if(enUso>0){
+      ToastService.error(`No es posible eliminar "${p.nombre}": es proveedor de ${enUso} producto(s). Reasigna esos productos primero.`);
+      return;
+    }
+    UIService.pedirConfirmacion(`¿Eliminar al proveedor "${p.nombre}"? Esta acción no se puede deshacer.`, ()=>{
+      const db = DataService.obtener();
+      db.proveedores = db.proveedores.filter(x=>x.id!==id);
+      DataService.guardar();
+      ToastService.exito(`Proveedor "${p.nombre}" eliminado.`);
+      render();
+    });
+  }
+
+  function initEventos(){
+    document.getElementById('btnNuevoProveedor').addEventListener('click', abrirNuevo);
+    document.getElementById('btnGuardarProveedor').addEventListener('click', guardar);
+    document.getElementById('buscarProveedor').addEventListener('input', debounce(render,150));
+    document.getElementById('rejillaProveedores').addEventListener('click', e=>{
+      const btn = e.target.closest('button[data-accion]');
+      if(!btn) return;
+      if(btn.dataset.accion==='editar') abrirEditar(btn.dataset.id);
+      if(btn.dataset.accion==='eliminar') eliminar(btn.dataset.id);
+    });
+  }
+
+  return {render, initEventos, abrirNuevo};
+})();
+
+/* ============================================================
+   ========== ReportService (reportes, impresión, import/export) ==========
+   ============================================================ */
+const ReportService = (function(){
+
+  function renderGeneral(){
+    const db = DataService.obtener();
+    const tbody = document.getElementById('tablaReporteGeneral');
+    if(db.productos.length===0){
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--texto-sec);padding:24px;">Sin productos registrados.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = db.productos.map(p=>`
+      <tr>
+        <td>${p.id}</td>
+        <td>${escapeHtml(p.nombre)}</td>
+        <td>${escapeHtml(InventoryController.nombreCategoria(p.categoria))}</td>
+        <td>${formatoMoneda(p.precio)}</td>
+        <td>${p.cantidad}</td>
+        <td>${formatoMoneda(p.precio*p.cantidad)}</td>
+        <td><span class="badge ${p.estado==='Activo'?'badge-verde':'badge-gris'}">${p.estado}</span></td>
+      </tr>`).join('');
+  }
+
+  function renderBajoStock(){
+    const db = DataService.obtener();
+    const bajos = db.productos.filter(p=>UIService.nivelStock(p)!=='suficiente');
+    const tbody = document.getElementById('tablaReporteBajoStock');
+    if(bajos.length===0){
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--texto-sec);padding:24px;">🎉 Todos los productos tienen stock suficiente.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = bajos.map(p=>{
+      const sugerido = Math.max(p.stockMin*2 - p.cantidad, p.stockMin);
+      return `<tr>
+        <td>${p.id}</td>
+        <td>${escapeHtml(p.nombre)}</td>
+        <td>${UIService.badgeStock(p)}</td>
+        <td>${p.stockMin}</td>
+        <td>Reordenar <b>${sugerido}</b> unidad(es)</td>
+      </tr>`;
+    }).join('');
+  }
+
+  function renderPeriodo(){
+    const db = DataService.obtener();
+    const desde = document.getElementById('repFechaInicio').value;
+    const hasta = document.getElementById('repFechaFin').value;
+    const tipo = document.getElementById('repTipoFiltro').value;
+    let movs = db.movimientos.filter(m=>{
+      if(desde && m.fecha.slice(0,10)<desde) return false;
+      if(hasta && m.fecha.slice(0,10)>hasta) return false;
+      if(tipo && m.tipo!==tipo) return false;
+      return true;
+    });
+    const totalEntradas = movs.filter(m=>m.tipo==='Entrada').reduce((s,m)=>s+m.cantidad,0);
+    const totalSalidas = movs.filter(m=>m.tipo==='Salida').reduce((s,m)=>s+m.cantidad,0);
+    document.getElementById('kpiPeriodo').innerHTML = `
+      <div class="card card-stat stat-exito"><div class="icono-stat">⬆️</div><div><div class="valor">${totalEntradas}</div><div class="etiqueta">Total de entradas</div></div></div>
+      <div class="card card-stat stat-alerta"><div class="icono-stat">⬇️</div><div><div class="valor">${totalSalidas}</div><div class="etiqueta">Total de salidas</div></div></div>
+      <div class="card card-stat"><div class="icono-stat">🔄</div><div><div class="valor">${movs.length}</div><div class="etiqueta">Movimientos en el período</div></div></div>`;
+
+    const porProducto = {};
+    movs.forEach(m=>{
+      if(!porProducto[m.producto]) porProducto[m.producto]={entradas:0,salidas:0};
+      if(m.tipo==='Entrada') porProducto[m.producto].entradas += m.cantidad;
+      else porProducto[m.producto].salidas += m.cantidad;
+    });
+    const filas = Object.keys(porProducto).map(pid=>{
+      const prod = db.productos.find(p=>p.id===pid);
+      const d = porProducto[pid];
+      return `<tr><td>${escapeHtml(prod?prod.nombre:pid)}</td><td>${d.entradas}</td><td>${d.salidas}</td><td>${d.entradas-d.salidas>=0?'+':''}${d.entradas-d.salidas}</td></tr>`;
+    });
+    document.getElementById('tablaReportePeriodo').innerHTML = filas.join('') ||
+      `<tr><td colspan="4" style="text-align:center;color:var(--texto-sec);padding:24px;">Sin movimientos en el período seleccionado.</td></tr>`;
+  }
+
+  function renderCategoria(){
+    const db = DataService.obtener();
+    const valores = db.categorias.map(c=>{
+      const prods = db.productos.filter(p=>p.categoria===c.id);
+      const valor = prods.reduce((s,p)=>s+p.precio*p.cantidad,0);
+      return {...c, valor};
+    }).filter(c=>c.valor>0);
+    const total = valores.reduce((s,c)=>s+c.valor,0) || 1;
+
+    let acumulado = 0;
+    const cx=110, cy=110, r=100;
+    let path='';
+    valores.forEach(c=>{
+      const inicio = acumulado/total*2*Math.PI;
+      acumulado += c.valor;
+      const fin = acumulado/total*2*Math.PI;
+      const x1 = cx+r*Math.sin(inicio), y1 = cy-r*Math.cos(inicio);
+      const x2 = cx+r*Math.sin(fin), y2 = cy-r*Math.cos(fin);
+      const largeArc = (fin-inicio)>Math.PI ? 1:0;
+      path += `<path d="M${cx},${cy} L${x1.toFixed(2)},${y1.toFixed(2)} A${r},${r} 0 ${largeArc} 1 ${x2.toFixed(2)},${y2.toFixed(2)} Z" fill="${c.color}"><title>${escapeHtml(c.nombre)}: ${formatoMoneda(c.valor)}</title></path>`;
+    });
+    document.getElementById('pieChart').innerHTML = valores.length ? path : `<circle cx="110" cy="110" r="100" fill="var(--gris-200)"/>`;
+    document.getElementById('pieLeyenda').innerHTML = valores.length ? valores.map(c=>`
+      <div><span class="punto" style="background:${c.color}"></span>${escapeHtml(c.nombre)} — ${formatoMoneda(c.valor)}
+      <span style="color:var(--texto-sec)">(${((c.valor/total)*100).toFixed(1)}%)</span></div>`).join('') :
+      '<p style="color:var(--texto-sec);">No hay valor de inventario que mostrar.</p>';
+  }
+
+  function renderTodo(){
+    renderGeneral(); renderBajoStock(); renderPeriodo(); renderCategoria();
+    const db = DataService.obtener();
+    document.getElementById('ultimaActualizacion').textContent = db._ultimaActualizacion?formatoFechaHora(db._ultimaActualizacion):'—';
+  }
+
+  function exportarJSON(){
+    const db = DataService.obtener();
+    const blob = new Blob([JSON.stringify(db,null,2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `medstock-respaldo-${hoyISO()}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+    ToastService.exito('Datos exportados correctamente a un archivo JSON.');
+  }
+
+  function importarJSON(archivo){
+    const lector = new FileReader();
+    lector.onload = (e)=>{
+      try{
+        const data = JSON.parse(e.target.result);
+        if(!data.productos || !data.categorias || !data.proveedores || !data.movimientos){
+          throw new Error('Formato inválido');
+        }
+        DataService.reemplazarTodo(data);
+        ToastService.exito('Datos importados correctamente.');
+        UIService.renderizarDashboard();
+        InventoryController.render(); MovementController.render();
+        CategoryController.render(); SupplierController.render(); renderTodo();
+      }catch(err){
+        ToastService.error('El archivo seleccionado no tiene un formato JSON válido para MedStock.');
+      }
+    };
+    lector.readAsText(archivo);
+  }
+
+  function imprimir(){
+    document.querySelectorAll('.seccion').forEach(s=>s.classList.remove('imprimiendo'));
+    document.getElementById('seccion-reportes').classList.add('imprimiendo');
+    renderTodo();
+    window.print();
+  }
+
+  function initEventos(){
+    document.querySelectorAll('.tab-reporte').forEach(tab=>{
+      tab.addEventListener('click', ()=>{
+        document.querySelectorAll('.tab-reporte').forEach(t=>t.classList.remove('activo'));
+        document.querySelectorAll('.panel-reporte').forEach(p=>p.classList.remove('activo'));
+        tab.classList.add('activo');
+        document.getElementById('panel-'+tab.dataset.panel).classList.add('activo');
+      });
+    });
+    document.getElementById('btnFiltrarPeriodo').addEventListener('click', renderPeriodo);
+    document.getElementById('btnExportarJSON').addEventListener('click', exportarJSON);
+    document.getElementById('inputImportarJSON').addEventListener('change', e=>{
+      if(e.target.files[0]) importarJSON(e.target.files[0]);
+      e.target.value='';
+    });
+    document.getElementById('btnImprimirReporte').addEventListener('click', imprimir);
+    document.getElementById('btnRestablecerDemo').addEventListener('click', ()=>{
+      UIService.pedirConfirmacion('¿Restablecer todos los datos a la información de demostración? Se perderán los cambios realizados.', ()=>{
+        DataService.restablecerDemo();
+        ToastService.exito('Datos de demostración restablecidos.');
+        UIService.renderizarDashboard();
+        InventoryController.render(); MovementController.render();
+        CategoryController.render(); SupplierController.render(); renderTodo();
+      });
+    });
+  }
+
+  return {renderTodo, initEventos};
+})();
+
+/* ============================================================
+   ========== ATAJOS DE TECLADO ==========
+   ============================================================ */
+function initAtajosTeclado(){
+  document.addEventListener('keydown', e=>{
+    const enCampoTexto = ['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName);
+    if(e.ctrlKey && e.key.toLowerCase()==='f'){
+      e.preventDefault();
+      const activa = document.querySelector('.seccion.activa').id;
+      const mapa = {'seccion-inventario':'buscarProducto','seccion-movimientos':'buscarMovimiento','seccion-proveedores':'buscarProveedor'};
+      const campoId = mapa[activa];
+      if(campoId) document.getElementById(campoId).focus();
+      return;
+    }
+    if(enCampoTexto) return;
+    if(e.key.toLowerCase()==='n'){ InventoryController.abrirNuevo(); }
+    if(e.key.toLowerCase()==='m'){ MovementController.abrirNuevo(); }
+  });
+}
+
+/* ============================================================
+   ========== INICIALIZACIÓN DE LA APLICACIÓN ==========
+   ============================================================ */
+function init(){
+  DataService.cargar();
+  UIService.initNavegacion();
+  UIService.initSidebarMovil();
+  UIService.initTema();
+  UIService.initModales();
+  UIService.initConfirmacion();
+  UIService.initSimulador();
+  InventoryController.initEventos();
+  MovementController.initEventos();
+  CategoryController.initEventos();
+  SupplierController.initEventos();
+  ReportService.initEventos();
+  document.getElementById('simProducto').addEventListener('change', ()=>{});
+  initAtajosTeclado();
+
+  UIService.actualizarRelojTopbar();
+  setInterval(UIService.actualizarRelojTopbar, 1000*30);
+  UIService.renderizarDashboard();
+}
+
+document.addEventListener('DOMContentLoaded', init);
+
+})();
+</script>
+</body>
+</html>

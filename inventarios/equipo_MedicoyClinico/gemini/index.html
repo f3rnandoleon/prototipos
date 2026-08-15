@@ -1,0 +1,2397 @@
+<!DOCTYPE html>
+<html lang="es">
+<!--
+================================================================================
+  SISTEMA DE CONTROL DE INVENTARIO MÉDICO Y CLÍNICO - PROTOTIPO FULL-STACK JS
+================================================================================
+  INSTRUCCIONES DE USO:
+  1. Guarde este archivo completo con la extensión .html (ej. "inventario_medico.html").
+  2. Ábralo directamente en cualquier navegador web moderno (Chrome, Firefox, Edge, Safari).
+  3. No requiere conexión a Internet ni dependencias externas (CSS/JS Vanilla integrados).
+  4. Los datos iniciales de demostración (Seed Data) se cargan automáticamente la primera vez.
+  5. La información se persiste localmente en el navegador mediante 'localStorage'.
+  6. Para restaurar los datos iniciales, utilice el enlace "Restablecer Datos de Demostración" 
+     ubicado en el pie de página del sistema.
+  7. Atajos de teclado habilitados:
+     - 'n' o 'N': Abrir modal para Nuevo Producto (en sección Inventario).
+     - 'm' o 'M': Abrir modal para Nuevo Movimiento (en sección Movimientos).
+     - 'Ctrl + F': Enfocar inmediatamente el campo de búsqueda de la sección activa.
+     - 'Escape': Cerrar cualquier modal o ventana emergente activa.
+================================================================================
+-->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Control de Inventarios - Mobiliario Clínico y Médico</title>
+    <style>
+        /* ========== VARIABLES Y RESET ========== */
+        :root {
+            --primary-dark: #1a5276;
+            --primary-medium: #2e86c1;
+            --primary-light: #ebf5fb;
+            --bg-body: #f4f6f9;
+            --bg-card: #ffffff;
+            --bg-sidebar: #1a5276;
+            --text-main: #2c3e50;
+            --text-muted: #7f8c8d;
+            --text-sidebar: #ecf0f1;
+            --border-color: #e2e8f0;
+            --success-color: #27ae60;
+            --warning-color: #f39c12;
+            --danger-color: #e74c3c;
+            --info-color: #2980b9;
+            --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.07);
+            --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1);
+            --radius-sm: 6px;
+            --radius-md: 10px;
+            --radius-lg: 16px;
+            --transition-speed: 0.25s;
+        }
+
+        /* Variables Modo Oscuro */
+        body.dark-mode {
+            --bg-body: #121e2b;
+            --bg-card: #1e2d3d;
+            --bg-sidebar: #0f172a;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --primary-light: #1e293b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            display: flex;
+            min-height: 100vh;
+            overflow-x: hidden;
+            transition: background-color var(--transition-speed), color var(--transition-speed);
+        }
+
+        /* ========== LAYOUT / GRID ========== */
+        #app-container {
+            display: flex;
+            width: 100%;
+            min-height: 100vh;
+        }
+
+        #main-wrapper {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0; /* Previene desbordamiento flex */
+            transition: margin-left var(--transition-speed);
+        }
+
+        header.top-header {
+            background-color: var(--bg-card);
+            border-bottom: 1px solid var(--border-color);
+            padding: 1rem 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 90;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .header-title-container {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .toggle-sidebar-btn {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.25rem;
+            border-radius: var(--radius-sm);
+        }
+
+        .header-widgets {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+        }
+
+        .header-widget-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.88rem;
+            color: var(--text-muted);
+        }
+
+        .header-widget-item strong {
+            color: var(--text-main);
+        }
+
+        .theme-toggle-btn {
+            background: var(--bg-body);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 0.5rem 0.8rem;
+            border-radius: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.85rem;
+            font-weight: 600;
+            transition: all var(--transition-speed);
+        }
+
+        .theme-toggle-btn:hover {
+            border-color: var(--primary-medium);
+        }
+
+        main.content-area {
+            padding: 1.5rem;
+            flex: 1;
+        }
+
+        footer.main-footer {
+            background-color: var(--bg-card);
+            border-top: 1px solid var(--border-color);
+            padding: 1rem 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.82rem;
+            color: var(--text-muted);
+        }
+
+        .reset-data-link {
+            color: var(--danger-color);
+            cursor: pointer;
+            text-decoration: underline;
+        }
+
+        /* ========== SIDEBAR ========== */
+        aside.sidebar {
+            width: 260px;
+            background-color: var(--bg-sidebar);
+            color: var(--text-sidebar);
+            display: flex;
+            flex-direction: column;
+            transition: width var(--transition-speed), transform var(--transition-speed);
+            z-index: 100;
+            flex-shrink: 0;
+        }
+
+        .sidebar-header {
+            padding: 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .sidebar-header h2 {
+            font-size: 1.15rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            color: #ffffff;
+        }
+
+        .sidebar-nav {
+            padding: 1rem 0;
+            flex: 1;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+            padding: 0.85rem 1.5rem;
+            color: rgba(255, 255, 255, 0.75);
+            text-decoration: none;
+            font-size: 0.95rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            border-left: 4px solid transparent;
+        }
+
+        .nav-item:hover {
+            background-color: rgba(255, 255, 255, 0.08);
+            color: #ffffff;
+        }
+
+        .nav-item.active {
+            background-color: rgba(255, 255, 255, 0.15);
+            color: #ffffff;
+            border-left-color: var(--success-color);
+        }
+
+        .nav-item .icon {
+            font-size: 1.2rem;
+            width: 24px;
+            text-align: center;
+        }
+
+        /* ========== VISTAS / SECCIONES ========== */
+        .view-section {
+            display: none;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        .view-section.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .page-title-group h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .breadcrumb {
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            margin-top: 0.2rem;
+        }
+
+        /* ========== TARJETAS Y GRID DE RESUMEN ========== */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 1.25rem;
+            margin-bottom: 1.75rem;
+        }
+
+        .card {
+            background-color: var(--bg-card);
+            border-radius: var(--radius-md);
+            padding: 1.25rem;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow-sm);
+            transition: transform var(--transition-speed), box-shadow var(--transition-speed);
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .metric-card {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .metric-icon {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.6rem;
+            flex-shrink: 0;
+        }
+
+        .metric-icon.blue { background-color: rgba(46, 134, 193, 0.15); color: var(--primary-medium); }
+        .metric-icon.green { background-color: rgba(39, 174, 96, 0.15); color: var(--success-color); }
+        .metric-icon.orange { background-color: rgba(243, 156, 18, 0.15); color: var(--warning-color); }
+        .metric-icon.purple { background-color: rgba(142, 68, 173, 0.15); color: #8e44ad; }
+
+        .metric-data h3 {
+            font-size: 0.82rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+            margin-bottom: 0.25rem;
+        }
+
+        .metric-data .value {
+            font-size: 1.45rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .dashboard-layout-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        /* ========== GRÁFICOS Y BARRAS EN CSS PURO ========== */
+        .chart-card h2, .list-card h2 {
+            font-size: 1.1rem;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .css-bar-chart {
+            display: flex;
+            flex-direction: column;
+            gap: 0.85rem;
+            padding-top: 0.5rem;
+        }
+
+        .bar-item {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        .bar-label-group {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+        }
+
+        .bar-label-name {
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 75%;
+        }
+
+        .bar-track {
+            height: 12px;
+            background-color: var(--border-color);
+            border-radius: 6px;
+            overflow: hidden;
+            width: 100%;
+        }
+
+        .bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary-medium), var(--primary-dark));
+            border-radius: 6px;
+            transition: width 0.6s ease;
+        }
+
+        /* ========== TABLAS Y ACCIONES ========== */
+        .table-responsive {
+            width: 100%;
+            overflow-x: auto;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-card);
+        }
+
+        table.data-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 0.9rem;
+        }
+
+        table.data-table th {
+            background-color: rgba(0, 0, 0, 0.02);
+            padding: 0.9rem 1rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            border-bottom: 1px solid var(--border-color);
+            cursor: pointer;
+            user-select: none;
+            white-space: nowrap;
+        }
+
+        body.dark-mode table.data-table th {
+            background-color: rgba(255, 255, 255, 0.03);
+        }
+
+        table.data-table th:hover {
+            color: var(--primary-medium);
+        }
+
+        table.data-table td {
+            padding: 0.85rem 1rem;
+            border-bottom: 1px solid var(--border-color);
+            vertical-align: middle;
+        }
+
+        table.data-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        table.data-table tbody tr:hover {
+            background-color: rgba(46, 134, 193, 0.03);
+        }
+
+        /* Badges de Estado / Stock */
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.25rem 0.6rem;
+            border-radius: 12px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .badge-success { background-color: rgba(39, 174, 96, 0.15); color: var(--success-color); }
+        .badge-warning { background-color: rgba(243, 156, 18, 0.15); color: var(--warning-color); }
+        .badge-danger { background-color: rgba(231, 76, 60, 0.15); color: var(--danger-color); }
+        .badge-info { background-color: rgba(41, 128, 185, 0.15); color: var(--info-color); }
+
+        /* Botones de Acción */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 0.6rem 1.1rem;
+            border-radius: var(--radius-sm);
+            font-size: 0.88rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            transition: all var(--transition-speed);
+            text-decoration: none;
+        }
+
+        .btn-primary { background-color: var(--primary-medium); color: #ffffff; }
+        .btn-primary:hover { background-color: var(--primary-dark); }
+        
+        .btn-success { background-color: var(--success-color); color: #ffffff; }
+        .btn-success:hover { background-color: #219150; }
+
+        .btn-secondary { background-color: var(--border-color); color: var(--text-main); }
+        .btn-secondary:hover { background-color: #cbd5e1; }
+
+        .btn-danger { background-color: var(--danger-color); color: #ffffff; }
+        .btn-danger:hover { background-color: #c0392b; }
+
+        .btn-icon-only {
+            padding: 0.4rem;
+            border-radius: var(--radius-sm);
+            font-size: 0.95rem;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-card);
+            color: var(--text-main);
+            cursor: pointer;
+        }
+
+        .btn-icon-only:hover {
+            background-color: var(--primary-light);
+            color: var(--primary-medium);
+        }
+
+        /* BARRA DE FILTROS Y BÚSQUEDA */
+        .toolbar {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 1rem;
+            margin-bottom: 1.25rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .search-box {
+            position: relative;
+            flex: 1;
+            min-width: 240px;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 0.6rem 1rem 0.6rem 2.4rem;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            font-size: 0.9rem;
+            outline: none;
+        }
+
+        .search-box input:focus {
+            border-color: var(--primary-medium);
+        }
+
+        .search-box .search-icon {
+            position: absolute;
+            left: 0.8rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            pointer-events: none;
+        }
+
+        .filters-group {
+            display: flex;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+
+        .form-control {
+            padding: 0.6rem 0.8rem;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            font-size: 0.88rem;
+            outline: none;
+        }
+
+        .form-control:focus {
+            border-color: var(--primary-medium);
+        }
+
+        /* PAGINACIÓN */
+        .pagination-wrapper {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 0;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .pagination-controls {
+            display: flex;
+            gap: 0.4rem;
+        }
+
+        .page-btn {
+            padding: 0.35rem 0.75rem;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-card);
+            color: var(--text-main);
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+        }
+
+        .page-btn.active {
+            background-color: var(--primary-medium);
+            color: #ffffff;
+            border-color: var(--primary-medium);
+        }
+
+        .page-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        /* ========== FORMULARIOS Y MODALES ========== */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all var(--transition-speed);
+            padding: 1rem;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal-card {
+            background-color: var(--bg-card);
+            border-radius: var(--radius-lg);
+            width: 100%;
+            max-width: 650px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: var(--shadow-lg);
+            transform: scale(0.95);
+            transition: transform var(--transition-speed);
+        }
+
+        .modal-overlay.active .modal-card {
+            transform: scale(1);
+        }
+
+        .modal-header {
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h3 {
+            font-size: 1.15rem;
+            color: var(--text-main);
+        }
+
+        .modal-close-btn {
+            background: none;
+            border: none;
+            font-size: 1.25rem;
+            cursor: pointer;
+            color: var(--text-muted);
+        }
+
+        .modal-body {
+            padding: 1.5rem;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+            margin-bottom: 1rem;
+        }
+
+        .form-group.full-width {
+            grid-column: span 2;
+        }
+
+        .form-group label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .form-group .error-msg {
+            font-size: 0.75rem;
+            color: var(--danger-color);
+            display: none;
+        }
+
+        .form-group.invalid input, .form-group.invalid select {
+            border-color: var(--danger-color);
+        }
+
+        .form-group.invalid .error-msg {
+            display: block;
+        }
+
+        .modal-footer {
+            padding: 1rem 1.5rem;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            justify-content: flex-end;
+            gap: 0.75rem;
+        }
+
+        /* ========== TOAST NOTIFICACIONES ========== */
+        #toast-container {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 2000;
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+            pointer-events: none;
+        }
+
+        .toast {
+            pointer-events: auto;
+            min-width: 280px;
+            max-width: 380px;
+            padding: 0.85rem 1.1rem;
+            border-radius: var(--radius-md);
+            background-color: var(--bg-card);
+            color: var(--text-main);
+            box-shadow: var(--shadow-lg);
+            border-left: 5px solid var(--primary-medium);
+            display: flex;
+            align-items: flex-start;
+            gap: 0.75rem;
+            animation: slideInRight 0.3s ease;
+            font-size: 0.88rem;
+        }
+
+        .toast.success { border-left-color: var(--success-color); }
+        .toast.warning { border-left-color: var(--warning-color); }
+        .toast.error { border-left-color: var(--danger-color); }
+
+        @keyframes slideInRight {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        /* ========== ESTADOS VACÍOS ========== */
+        .empty-state {
+            padding: 3rem 1.5rem;
+            text-align: center;
+            color: var(--text-muted);
+        }
+
+        .empty-state .empty-icon {
+            font-size: 3.5rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .empty-state h4 {
+            font-size: 1.1rem;
+            color: var(--text-main);
+            margin-bottom: 0.25rem;
+        }
+
+        .empty-state p {
+            font-size: 0.88rem;
+            max-width: 400px;
+            margin: 0 auto;
+        }
+
+        /* ========== BOTÓN FLOTANTE MÓVIL ========== */
+        .fab-btn {
+            display: none;
+            position: fixed;
+            bottom: 25px;
+            right: 25px;
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background-color: var(--primary-medium);
+            color: white;
+            border: none;
+            box-shadow: var(--shadow-lg);
+            font-size: 1.5rem;
+            cursor: pointer;
+            z-index: 80;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* ========== MODO IMPRESIÓN ========== */
+        @media print {
+            aside.sidebar, header.top-header, .toolbar, .pagination-wrapper, .fab-btn, footer.main-footer, .no-print {
+                display: none !important;
+            }
+
+            body {
+                background-color: #ffffff !important;
+                color: #000000 !important;
+            }
+
+            #main-wrapper {
+                margin: 0 !important;
+            }
+
+            main.content-area {
+                padding: 0 !important;
+            }
+
+            .card, .table-responsive {
+                border: 1px solid #ccc !important;
+                box-shadow: none !important;
+            }
+        }
+
+        /* ========== RESPONSIVE ========== */
+        @media (max-width: 992px) {
+            .dashboard-layout-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            aside.sidebar {
+                position: fixed;
+                top: 0;
+                bottom: 0;
+                left: 0;
+                transform: translateX(-100%);
+            }
+
+            aside.sidebar.open {
+                transform: translateX(0);
+            }
+
+            .fab-btn {
+                display: flex;
+            }
+
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .form-group.full-width {
+                grid-column: span 1;
+            }
+
+            .header-widgets .header-widget-item {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="app-container">
+        <!-- SIDEBAR DE NAVEGACIÓN -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <span style="font-size: 1.6rem;">🚑</span>
+                <h2>MediStock</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <a class="nav-item active" data-view="dashboard">
+                    <span class="icon">📊</span> Dashboard
+                </a>
+                <a class="nav-item" data-view="inventory">
+                    <span class="icon">🛏️</span> Inventario
+                </a>
+                <a class="nav-item" data-view="movements">
+                    <span class="icon">📦</span> Movimientos
+                </a>
+                <a class="nav-item" data-view="categories">
+                    <span class="icon">🩺</span> Categorías
+                </a>
+                <a class="nav-item" data-view="suppliers">
+                    <span class="icon">🏭</span> Proveedores
+                </a>
+                <a class="nav-item" data-view="reports">
+                    <span class="icon">📈</span> Reportes
+                </a>
+            </nav>
+        </aside>
+
+        <!-- CONTENEDOR PRINCIPAL -->
+        <div id="main-wrapper">
+            <!-- BARRA SUPERIOR -->
+            <header class="top-header">
+                <div class="header-title-container">
+                    <button class="toggle-sidebar-btn" id="toggle-sidebar" aria-label="Menu Toggle">☰</button>
+                    <span style="font-weight: 600; font-size: 1.1rem;" id="header-section-title">Control de Inventarios</span>
+                </div>
+                <div class="header-widgets">
+                    <div class="header-widget-item">
+                        <span>🕒</span> <span id="realtime-clock">--:--:--</span>
+                    </div>
+                    <div class="header-widget-item">
+                        <span>⚠️ Stock Bajo:</span> <strong id="header-low-stock-count" style="color: var(--danger-color);">0</strong>
+                    </div>
+                    <button class="theme-toggle-btn" id="theme-toggle">
+                        <span id="theme-icon">🌙</span> <span id="theme-text">Oscuro</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- ÁREA DE CONTENIDO DINÁMICO -->
+            <main class="content-area">
+
+                <!-- 1. DASHBOARD -->
+                <section id="view-dashboard" class="view-section active">
+                    <div class="page-header">
+                        <div class="page-title-group">
+                            <h1>Panel Principal</h1>
+                            <div class="breadcrumb">Resumen general del inventario clínico</div>
+                        </div>
+                    </div>
+
+                    <!-- Tarjetas de Métricas -->
+                    <div class="metrics-grid">
+                        <div class="card metric-card">
+                            <div class="metric-icon blue">🛏️</div>
+                            <div class="metric-data">
+                                <h3>Total Productos</h3>
+                                <div class="value" id="dash-total-products">0</div>
+                            </div>
+                        </div>
+                        <div class="card metric-card">
+                            <div class="metric-icon green">💲</div>
+                            <div class="metric-data">
+                                <h3>Valor Inventario</h3>
+                                <div class="value" id="dash-total-value">$0.00</div>
+                            </div>
+                        </div>
+                        <div class="card metric-card">
+                            <div class="metric-icon orange">⚠️</div>
+                            <div class="metric-data">
+                                <h3>Stock Bajo</h3>
+                                <div class="value" id="dash-low-stock">0</div>
+                            </div>
+                        </div>
+                        <div class="card metric-card">
+                            <div class="metric-icon purple">📦</div>
+                            <div class="metric-data">
+                                <h3>Movimientos</h3>
+                                <div class="value" id="dash-total-movements">0</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Layout Gráfico + Últimos Movimientos -->
+                    <div class="dashboard-layout-grid">
+                        <div class="card chart-card">
+                            <h2>📊 Top 5 Productos con Mayor Stock</h2>
+                            <div class="css-bar-chart" id="dash-top-products-chart">
+                                <!-- Renderizado JS -->
+                            </div>
+                        </div>
+
+                        <div class="card list-card">
+                            <h2>🕒 Últimos Movimientos</h2>
+                            <div id="dash-recent-movements">
+                                <!-- Renderizado JS -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Simulador de Escenario -->
+                    <div class="card">
+                        <h2>🧪 Simulador de Impacto en Stock</h2>
+                        <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 1rem;">
+                            Proyecte la disponibilidad y el valor restante antes de procesar una venta o salida masiva.
+                        </p>
+                        <div style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end;">
+                            <div class="form-group" style="flex: 2; min-width: 200px; margin: 0;">
+                                <label for="sim-product-select">Seleccionar Producto</label>
+                                <select id="sim-product-select" class="form-control"></select>
+                            </div>
+                            <div class="form-group" style="flex: 1; min-width: 120px; margin: 0;">
+                                <label for="sim-quantity">Cantidad Salida</label>
+                                <input type="number" id="sim-quantity" class="form-control" value="1" min="1">
+                            </div>
+                            <button id="btn-run-simulation" class="btn btn-primary" style="height: 38px;">Simular</button>
+                        </div>
+                        <div id="simulation-result" style="margin-top: 1rem; display: none;" class="card"></div>
+                    </div>
+                </section>
+
+                <!-- 2. INVENTARIO -->
+                <section id="view-inventory" class="view-section">
+                    <div class="page-header">
+                        <div class="page-title-group">
+                            <h1>Inventario de Mobiliario</h1>
+                            <div class="breadcrumb">Gestión de camillas, sillas, mesas y equipos</div>
+                        </div>
+                        <button class="btn btn-primary" id="btn-open-create-product">
+                            <span>➕</span> Nuevo Producto
+                        </button>
+                    </div>
+
+                    <div class="toolbar">
+                        <div class="search-box">
+                            <span class="search-icon">🔍</span>
+                            <input type="text" id="inv-search-input" placeholder="Buscar por código o nombre... (Ctrl + F)">
+                        </div>
+                        <div class="filters-group">
+                            <select id="inv-filter-category" class="form-control">
+                                <option value="">Todas las Categorías</option>
+                            </select>
+                            <select id="inv-filter-stock" class="form-control">
+                                <option value="">Todos los Niveles</option>
+                                <option value="normal">Stock Suficiente</option>
+                                <option value="low">Stock Bajo</option>
+                                <option value="critical">Stock Crítico (≤2)</option>
+                            </select>
+                            <select id="inv-filter-status" class="form-control">
+                                <option value="">Todos los Estados</option>
+                                <option value="Activo">Activos</option>
+                                <option value="Inactivo">Inactivos</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="data-table" id="inventory-table">
+                            <thead>
+                                <tr>
+                                    <th>CÓDIGO</th>
+                                    <th>PRODUCTO</th>
+                                    <th data-sort="category">CATEGORÍA ⇕</th>
+                                    <th data-sort="price">PRECIO UNIT. ⇕</th>
+                                    <th data-sort="stock">STOCK ⇕</th>
+                                    <th>ESTADO</th>
+                                    <th style="text-align: right;">ACCIONES</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inventory-table-body">
+                                <!-- JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="pagination-wrapper" id="inventory-pagination"></div>
+                </section>
+
+                <!-- 3. MOVIMIENTOS -->
+                <section id="view-movements" class="view-section">
+                    <div class="page-header">
+                        <div class="page-title-group">
+                            <h1>Registro de Movimientos</h1>
+                            <div class="breadcrumb">Entradas por reposición y salidas por venta/uso</div>
+                        </div>
+                        <button class="btn btn-success" id="btn-open-create-movement">
+                            <span>📦</span> Registrar Movimiento
+                        </button>
+                    </div>
+
+                    <div class="toolbar">
+                        <div class="search-box">
+                            <span class="search-icon">🔍</span>
+                            <input type="text" id="mov-search-input" placeholder="Buscar movimiento o producto...">
+                        </div>
+                        <div class="filters-group">
+                            <select id="mov-filter-type" class="form-control">
+                                <option value="">Todos los Tipos</option>
+                                <option value="Entrada">Entradas</option>
+                                <option value="Salida">Salidas</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>FOLIO</th>
+                                    <th>FECHA Y HORA</th>
+                                    <th>TIPO</th>
+                                    <th>PRODUCTO</th>
+                                    <th>CANTIDAD</th>
+                                    <th>RESPONSABLE</th>
+                                    <th>NOTAS</th>
+                                </tr>
+                            </thead>
+                            <tbody id="movements-table-body">
+                                <!-- JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="pagination-wrapper" id="movements-pagination"></div>
+                </section>
+
+                <!-- 4. CATEGORÍAS -->
+                <section id="view-categories" class="view-section">
+                    <div class="page-header">
+                        <div class="page-title-group">
+                            <h1>Categorías de Productos</h1>
+                            <div class="breadcrumb">Organización del catálogo médico</div>
+                        </div>
+                        <button class="btn btn-primary" id="btn-open-create-category">
+                            <span>➕</span> Nueva Categoría
+                        </button>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>ÍCONO</th>
+                                    <th>NOMBRE</th>
+                                    <th>DESCRIPCIÓN</th>
+                                    <th>PRODUCTOS ASOCIADOS</th>
+                                    <th style="text-align: right;">ACCIONES</th>
+                                </tr>
+                            </thead>
+                            <tbody id="categories-table-body">
+                                <!-- JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- 5. PROVEEDORES -->
+                <section id="view-suppliers" class="view-section">
+                    <div class="page-header">
+                        <div class="page-title-group">
+                            <h1>Proveedores de Mobiliario</h1>
+                            <div class="breadcrumb">Directorio de fabricantes y distribuidores</div>
+                        </div>
+                        <button class="btn btn-primary" id="btn-open-create-supplier">
+                            <span>🏭</span> Nuevo Proveedor
+                        </button>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>EMPRESA</th>
+                                    <th>CONTACTO</th>
+                                    <th>TELÉFONO / EMAIL</th>
+                                    <th>TIEMPO ENTREGA</th>
+                                    <th>PRODUCTOS / TAGS</th>
+                                    <th style="text-align: right;">ACCIONES</th>
+                                </tr>
+                            </thead>
+                            <tbody id="suppliers-table-body">
+                                <!-- JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- 6. REPORTES -->
+                <section id="view-reports" class="view-section">
+                    <div class="page-header">
+                        <div class="page-title-group">
+                            <h1>Reportes e Informes</h1>
+                            <div class="breadcrumb">Análisis de inventario y exportación de datos</div>
+                        </div>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <button class="btn btn-secondary" id="btn-export-json">💾 Exportar JSON</button>
+                            <button class="btn btn-secondary" id="btn-import-trigger">📥 Importar JSON</button>
+                            <input type="file" id="import-file-input" accept=".json" style="display: none;">
+                            <button class="btn btn-primary" onclick="window.print()">🖨️ Imprimir Reporte</button>
+                        </div>
+                    </div>
+
+                    <div class="dashboard-layout-grid">
+                        <div class="card">
+                            <h2>⚠️ Productos Bajo Stock Mínimo</h2>
+                            <div class="table-responsive" style="border: none; margin-top: 1rem;">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>CÓDIGO</th>
+                                            <th>PRODUCTO</th>
+                                            <th>ACTUAL</th>
+                                            <th>MÍNIMO</th>
+                                            <th>SUGERIDO REORDEN</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="report-low-stock-tbody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <h2>📊 Valor Total por Categoría</h2>
+                            <div id="report-category-values" style="margin-top: 1rem;"></div>
+                        </div>
+                    </div>
+                </section>
+
+            </main>
+
+            <!-- PIE DE PÁGINA -->
+            <footer class="main-footer">
+                <div>MediStock v1.0 &copy; 2026 - Sistema de Control de Inventario Clínico</div>
+                <div>
+                    Última actualización: <span id="last-update-timestamp">--</span> | 
+                    <span class="reset-data-link" id="btn-reset-demo-data">Restablecer Datos de Demostración</span>
+                </div>
+            </footer>
+        </div>
+    </div>
+
+    <!-- BOTÓN FLOTANTE MÓVIL (FAB) -->
+    <button class="fab-btn" id="fab-add-action" aria-label="Añadir">➕</button>
+
+    <!-- CONTAINER DE TOASTS -->
+    <div id="toast-container"></div>
+
+    <!-- MODAL PRODUCTO (CREAR / EDITAR) -->
+    <div class="modal-overlay" id="modal-product">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="modal-product-title">Nuevo Producto</h3>
+                <button class="modal-close-btn" data-close-modal>✕</button>
+            </div>
+            <form id="form-product">
+                <div class="modal-body">
+                    <input type="hidden" id="prod-id">
+                    <div class="form-grid">
+                        <div class="form-group full-width">
+                            <label for="prod-name">Nombre del Producto *</label>
+                            <input type="text" id="prod-name" class="form-control" required placeholder="ej: Camilla de Exploración Ginecológica">
+                            <span class="error-msg">Este campo es requerido y debe ser único.</span>
+                        </div>
+                        <div class="form-group">
+                            <label for="prod-category">Categoría *</label>
+                            <select id="prod-category" class="form-control" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label for="prod-supplier">Proveedor *</label>
+                            <select id="prod-supplier" class="form-control" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label for="prod-price">Precio Unitario (USD) *</label>
+                            <input type="number" id="prod-price" class="form-control" step="0.01" min="0.01" required placeholder="0.00">
+                            <span class="error-msg">Ingrese un precio mayor a 0.</span>
+                        </div>
+                        <div class="form-group">
+                            <label for="prod-stock">Cantidad en Stock *</label>
+                            <input type="number" id="prod-stock" class="form-control" min="0" required placeholder="0">
+                            <span class="error-msg">La cantidad no puede ser negativa.</span>
+                        </div>
+                        <div class="form-group">
+                            <label for="prod-min-stock">Stock Mínimo (Alerta) *</label>
+                            <input type="number" id="prod-min-stock" class="form-control" min="0" required placeholder="2">
+                        </div>
+                        <div class="form-group">
+                            <label for="prod-status">Estado *</label>
+                            <select id="prod-status" class="form-control" required>
+                                <option value="Activo">Activo</option>
+                                <option value="Inactivo">Inactivo</option>
+                            </select>
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="prod-desc">Descripción Breve</label>
+                            <textarea id="prod-desc" class="form-control" rows="2" placeholder="Especificaciones técnicas básicas..."></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-close-modal>Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Guardar Producto</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL MOVIMIENTO (REGISTRAR ENTRADA / SALIDA) -->
+    <div class="modal-overlay" id="modal-movement">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Registrar Movimiento de Inventario</h3>
+                <button class="modal-close-btn" data-close-modal>✕</button>
+            </div>
+            <form id="form-movement">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="mov-product-id">Producto *</label>
+                        <select id="mov-product-id" class="form-control" required></select>
+                    </div>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="mov-type">Tipo de Movimiento *</label>
+                            <select id="mov-type" class="form-control" required>
+                                <option value="Entrada">Entrada (Reposición/Compra)</option>
+                                <option value="Salida">Salida (Venta/Uso Interno)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="mov-quantity">Cantidad *</label>
+                            <input type="number" id="mov-quantity" class="form-control" min="1" required placeholder="1">
+                            <span class="error-msg" id="mov-qty-error">La cantidad debe ser mayor a 0.</span>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="mov-responsible">Responsable</label>
+                        <input type="text" id="mov-responsible" class="form-control" placeholder="Nombre de quien autoriza o entrega">
+                    </div>
+                    <div class="form-group">
+                        <label for="mov-notes">Notas / Observaciones</label>
+                        <textarea id="mov-notes" class="form-control" rows="2" placeholder="ej: Factura #4502 o Venta a Clínica Quirúrgica"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-close-modal>Cancelar</button>
+                    <button type="submit" class="btn btn-success">Registrar Movimiento</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL CATEGORÍA -->
+    <div class="modal-overlay" id="modal-category">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Nueva Categoría</h3>
+                <button class="modal-close-btn" data-close-modal>✕</button>
+            </div>
+            <form id="form-category">
+                <div class="modal-body">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="cat-name">Nombre Categoría *</label>
+                            <input type="text" id="cat-name" class="form-control" required placeholder="ej: Instrumental Especializado">
+                        </div>
+                        <div class="form-group">
+                            <label for="cat-icon">Ícono Emoji *</label>
+                            <input type="text" id="cat-icon" class="form-control" required placeholder="🩺" maxlength="2">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="cat-desc">Descripción</label>
+                        <textarea id="cat-desc" class="form-control" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-close-modal>Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Guardar Categoría</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL PROVEEDOR -->
+    <div class="modal-overlay" id="modal-supplier">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Nuevo Proveedor</h3>
+                <button class="modal-close-btn" data-close-modal>✕</button>
+            </div>
+            <form id="form-supplier">
+                <div class="modal-body">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="sup-name">Empresa / Fabricante *</label>
+                            <input type="text" id="sup-name" class="form-control" required placeholder="ej: Medical Furniture Co.">
+                        </div>
+                        <div class="form-group">
+                            <label for="sup-contact">Persona de Contacto *</label>
+                            <input type="text" id="sup-contact" class="form-control" required placeholder="ej: Lic. Carlos Gómez">
+                        </div>
+                        <div class="form-group">
+                            <label for="sup-phone">Teléfono *</label>
+                            <input type="tel" id="sup-phone" class="form-control" required placeholder="+52 555 019 2831">
+                        </div>
+                        <div class="form-group">
+                            <label for="sup-email">Correo Electrónico *</label>
+                            <input type="email" id="sup-email" class="form-control" required placeholder="contacto@proveedor.com">
+                        </div>
+                        <div class="form-group">
+                            <label for="sup-leadtime">Tiempo de Entrega (Días)</label>
+                            <input type="number" id="sup-leadtime" class="form-control" min="1" value="5">
+                        </div>
+                        <div class="form-group">
+                            <label for="sup-tags">Productos Principales (Tags)</label>
+                            <input type="text" id="sup-tags" class="form-control" placeholder="Camillas, Sillas, Lámparas">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-close-modal>Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Guardar Proveedor</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL CONFIRMACIÓN DE ELIMINACIÓN -->
+    <div class="modal-overlay" id="modal-confirm-delete">
+        <div class="modal-card" style="max-width: 420px;">
+            <div class="modal-header">
+                <h3>Confirmar Eliminación</h3>
+                <button class="modal-close-btn" data-close-modal>✕</button>
+            </div>
+            <div class="modal-body">
+                <p id="confirm-delete-message">¿Está seguro de que desea eliminar este registro? Esta acción no se puede deshacer.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-close-modal>Cancelar</button>
+                <button type="button" class="btn btn-danger" id="btn-execute-delete">Eliminar</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ==================================================================== -->
+    <!-- JAVASCRIPT LOGIC - ARQUITECTURA MODULAR ES6 EN UN SOLO ARCHIVO       -->
+    <!-- ==================================================================== -->
+    <script>
+        'use strict';
+
+        /* ========== 1. SEED DATA (DATOS INICIALES DEMO) ========== */
+        const SEED_DATA = {
+            categories: [
+                { id: "CAT-001", name: "Camillas y mesas de exploración", icon: "🛏️", description: "Camillas clínicas, ginecológicas y mesas de revisión general." },
+                { id: "CAT-002", name: "Sillas de ruedas y movilidad", icon: "🦽", description: "Sillas de traslado, reclinables y soportes de movilidad." },
+                { id: "CAT-003", name: "Mobiliario de oficina médica", icon: "🖥️", description: "Escritorios médicos, sillones ejecutivos y credenzas." },
+                { id: "CAT-004", name: "Equipos de diagnóstico", icon: "🩺", description: "Lámparas de exploración, negatoscopios y básculas." },
+                { id: "CAT-005", name: "Instrumental y accesorios", icon: "💉", description: "Carros de curaciones, bancos de altura y vitrinas." },
+                { id: "CAT-006", name: "Mobiliario hospitalario general", icon: "🏥", description: "Camas de hospitalización, mesas puente y veladores." }
+            ],
+            suppliers: [
+                { id: "SUP-001", name: "MedEquip Fabricación S.A.", contact: "Ing. Roberto Martínez", phone: "+52 55 5123 4567", email: "ventas@medequip.com", leadTime: 5, tags: "Camillas, Mesas, Vitrinas" },
+                { id: "SUP-002", name: "Sillas & Movilidad Médica", contact: "Lic. Elena Torres", phone: "+52 81 8345 6789", email: "etorres@movilidadmedica.com", leadTime: 3, tags: "Sillas de Ruedas, Bancos" },
+                { id: "SUP-003", name: "Iluminación Quirúrgica Directa", contact: "Dr. Fernando Ríos", phone: "+52 33 3612 9876", email: "frios@iluminacionclinica.com", leadTime: 7, tags: "Lámparas, Diagnostic" },
+                { id: "SUP-004", name: "Mobiliario Clínico del Norte", contact: "Dra. Sofía Castro", phone: "+52 66 4555 1212", email: "scastro@mobclinico.com", leadTime: 4, tags: "Escritorios, Veladores" }
+            ],
+            products: [
+                { id: "MED-001", name: "Camilla de exploración ginecológica", categoryId: "CAT-001", supplierId: "SUP-001", price: 850.00, stock: 8, minStock: 3, status: "Activo", description: "Incluye pierneras acolchadas y charola de recolectora en acero inoxidable.", createdAt: "2026-01-15" },
+                { id: "MED-002", name: "Silla de ruedas de traslado ligera", categoryId: "CAT-002", supplierId: "SUP-002", price: 210.00, stock: 15, minStock: 5, status: "Activo", description: "Plegable, frenos de mano duales, soporte hasta 120kg.", createdAt: "2026-01-18" },
+                { id: "MED-003", name: "Escritorio médico ejecutivo con lateral", categoryId: "CAT-003", supplierId: "SUP-004", price: 420.00, stock: 4, minStock: 2, status: "Activo", description: "Estructura metálica, melamina de alta resistencia antibacterial.", createdAt: "2026-01-20" },
+                { id: "MED-004", name: "Lámpara de exploración LED rodable", categoryId: "CAT-004", supplierId: "SUP-003", price: 310.00, stock: 2, minStock: 3, status: "Activo", description: "Luz fría sin sombras, brazo flexible de 360 grados.", createdAt: "2026-01-22" },
+                { id: "MED-005", name: "Vitrina médica para medicamentos (2 cuerpos)", categoryId: "CAT-005", supplierId: "SUP-001", price: 680.00, stock: 3, minStock: 2, status: "Activo", description: "Puertas de cristal templado, cerradura de seguridad.", createdAt: "2026-01-25" },
+                { id: "MED-006", name: "Banco de altura cromado (1 peldaño)", categoryId: "CAT-005", supplierId: "SUP-002", price: 45.00, stock: 25, minStock: 8, status: "Activo", description: "Superficie antideslizante, goma en patas para firmeza.", createdAt: "2026-01-28" },
+                { id: "MED-007", name: "Mesa de exploración médica general", categoryId: "CAT-001", supplierId: "SUP-001", price: 540.00, stock: 6, minStock: 3, status: "Activo", description: "Con respaldo reclinable y cajonera integrada.", createdAt: "2026-02-01" },
+                { id: "MED-008", name: "Carro de curaciones de acero inoxidable", categoryId: "CAT-005", supplierId: "SUP-001", price: 290.00, stock: 1, minStock: 3, status: "Activo", description: "2 cubetas de acero, ruedas silenciosas con freno.", createdAt: "2026-02-03" },
+                { id: "MED-009", name: "Cama hospitalaria eléctrica 3 posiciones", categoryId: "CAT-006", supplierId: "SUP-001", price: 1850.00, stock: 5, minStock: 2, status: "Activo", description: "Barandales abatibles, control remoto para paciente y enfermero.", createdAt: "2026-02-05" },
+                { id: "MED-010", name: "Mesa puente para cama hospitalaria", categoryId: "CAT-006", supplierId: "SUP-004", price: 130.00, stock: 10, minStock: 4, status: "Activo", description: "Altura ajustable mediante pistón de gas.", createdAt: "2026-02-07" },
+                { id: "MED-011", name: "Silla de ruedas reclinable tipo confort", categoryId: "CAT-002", supplierId: "SUP-002", price: 490.00, stock: 3, minStock: 2, status: "Activo", description: "Respaldo alto con cabezal ergonómico y elevaleguas.", createdAt: "2026-02-10" },
+                { id: "MED-012", name: "Negatoscopio LED de 1 campo", categoryId: "CAT-004", supplierId: "SUP-003", price: 180.00, stock: 0, minStock: 2, status: "Inactivo", description: "Encendido automático al detectar la radiografía.", createdAt: "2026-02-12" }
+            ],
+            movements: [
+                { id: "MOV-0001", productId: "MED-001", type: "Entrada", quantity: 10, date: "2026-01-15 09:30", responsible: "Dr. Almonte", notes: "Lote inicial de camillas ginecológicas" },
+                { id: "MOV-0002", productId: "MED-001", type: "Salida", quantity: 2, date: "2026-01-18 14:15", responsible: "Lic. Vanessa", notes: "Venta a Clínica Central" },
+                { id: "MOV-0003", productId: "MED-002", type: "Entrada", quantity: 20, date: "2026-01-20 11:00", responsible: "Bodega General", notes: "Orden de compra #102" },
+                { id: "MOV-0004", productId: "MED-002", type: "Salida", quantity: 5, date: "2026-01-22 16:45", responsible: "Lic. Vanessa", notes: "Entrega a Sanatorio del Sol" },
+                { id: "MOV-0005", productId: "MED-004", type: "Entrada", quantity: 5, date: "2026-01-23 10:00", responsible: "Ing. Roberto", notes: "Lote de lámparas de prueba" },
+                { id: "MOV-0006", productId: "MED-004", type: "Salida", quantity: 3, date: "2026-01-25 12:20", responsible: "Dr. Almonte", notes: "Equipamiento Consultorios Quirúrgicos" },
+                { id: "MOV-0007", productId: "MED-008", type: "Entrada", quantity: 3, date: "2026-02-03 08:30", responsible: "Bodega General", notes: "Stock inicial carros" },
+                { id: "MOV-0008", productId: "MED-008", type: "Salida", quantity: 2, date: "2026-02-05 15:10", responsible: "Lic. Vanessa", notes: "Salida urgente a emergencias" },
+                { id: "MOV-0009", productId: "MED-006", type: "Entrada", quantity: 30, date: "2026-02-06 09:00", responsible: "Bodega General", notes: "Surtido masivo bancos" },
+                { id: "MOV-0010", productId: "MED-006", type: "Salida", quantity: 5, date: "2026-02-08 17:00", responsible: "Dr. Almonte", notes: "Venta a consultorios anexos" },
+                { id: "MOV-0011", productId: "MED-009", type: "Entrada", quantity: 5, date: "2026-02-09 13:40", responsible: "Ing. Roberto", notes: "Camas eléctricas importación" },
+                { id: "MOV-0012", productId: "MED-003", type: "Entrada", quantity: 4, date: "2026-02-10 10:15", responsible: "Bodega General", notes: "Mobiliario administrativo" },
+                { id: "MOV-0013", productId: "MED-005", type: "Entrada", quantity: 3, date: "2026-02-11 11:50", responsible: "Ing. Roberto", notes: "Vitrinas reforzadas" },
+                { id: "MOV-0014", productId: "MED-010", type: "Entrada", quantity: 10, date: "2026-02-12 14:00", responsible: "Bodega General", notes: "Mesas puente para camas" },
+                { id: "MOV-0015", productId: "MED-011", type: "Entrada", quantity: 3, date: "2026-02-14 09:20", responsible: "Dr. Almonte", notes: "Sillas reclinables confort" }
+            ]
+        };
+
+        const STORAGE_KEY = "medInventoryDB";
+
+        /* ========== 2. SERVICIO DE DATOS (LOCALSTORAGE) ========== */
+        class DataService {
+            static getDB() {
+                const data = localStorage.getItem(STORAGE_KEY);
+                if (!data) {
+                    this.saveDB(SEED_DATA);
+                    return JSON.parse(JSON.stringify(SEED_DATA));
+                }
+                return JSON.parse(data);
+            }
+
+            static saveDB(db) {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+                document.getElementById('last-update-timestamp').innerText = new Date().toLocaleTimeString('es-MX');
+            }
+
+            static resetDB() {
+                localStorage.removeItem(STORAGE_KEY);
+                return this.getDB();
+            }
+
+            // MÉTODOS CRUD GENÉRICOS Y ESPECÍFICOS
+            static getProducts() { return this.getDB().products || []; }
+            static getCategories() { return this.getDB().categories || []; }
+            static getSuppliers() { return this.getDB().suppliers || []; }
+            static getMovements() { return this.getDB().movements || []; }
+
+            static saveProduct(product) {
+                const db = this.getDB();
+                if (product.id) {
+                    const idx = db.products.findIndex(p => p.id === product.id);
+                    if (idx !== -1) db.products[idx] = product;
+                } else {
+                    const nextNum = db.products.length + 1;
+                    product.id = `MED-${String(nextNum).padStart(3, '0')}`;
+                    product.createdAt = new Date().toISOString().split('T')[0];
+                    db.products.push(product);
+                }
+                this.saveDB(db);
+                return product;
+            }
+
+            static deleteProduct(id) {
+                const db = this.getDB();
+                db.products = db.products.filter(p => p.id !== id);
+                this.saveDB(db);
+            }
+
+            static addMovement(movement) {
+                const db = this.getDB();
+                const nextNum = db.movements.length + 1;
+                movement.id = `MOV-${String(nextNum).padStart(4, '0')}`;
+                
+                const now = new Date();
+                const formattedDate = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+                movement.date = formattedDate;
+
+                // Actualizar stock del producto asociado
+                const product = db.products.find(p => p.id === movement.productId);
+                if (product) {
+                    if (movement.type === "Entrada") {
+                        product.stock += parseInt(movement.quantity);
+                    } else if (movement.type === "Salida") {
+                        product.stock -= parseInt(movement.quantity);
+                        if (product.stock < 0) product.stock = 0;
+                    }
+                }
+
+                db.movements.unshift(movement); // Al inicio para orden cronológico inverso
+                this.saveDB(db);
+
+                // Retornar información para notificaciones de alerta
+                return { movement, product };
+            }
+
+            static saveCategory(cat) {
+                const db = this.getDB();
+                if (!cat.id) {
+                    cat.id = `CAT-${String(db.categories.length + 1).padStart(3, '0')}`;
+                    db.categories.push(cat);
+                }
+                this.saveDB(db);
+            }
+
+            static deleteCategory(id) {
+                const db = this.getDB();
+                // Validar si hay productos asociados
+                const hasProducts = db.products.some(p => p.categoryId === id);
+                if (hasProducts) {
+                    throw new Error("No se puede eliminar la categoría porque tiene productos asociados.");
+                }
+                db.categories = db.categories.filter(c => c.id !== id);
+                this.saveDB(db);
+            }
+
+            static saveSupplier(sup) {
+                const db = this.getDB();
+                if (!sup.id) {
+                    sup.id = `SUP-${String(db.suppliers.length + 1).padStart(3, '0')}`;
+                    db.suppliers.push(sup);
+                }
+                this.saveDB(db);
+            }
+
+            static deleteSupplier(id) {
+                const db = this.getDB();
+                db.suppliers = db.suppliers.filter(s => s.id !== id);
+                this.saveDB(db);
+            }
+        }
+
+        /* ========== 3. SERVICIO DE NOTIFICACIONES (TOASTS) ========== */
+        class ToastService {
+            static show(message, type = 'info') {
+                const container = document.getElementById('toast-container');
+                const toast = document.createElement('div');
+                toast.className = `toast ${type}`;
+                
+                let icon = 'ℹ️';
+                if (type === 'success') icon = '✅';
+                if (type === 'warning') icon = '⚠️';
+                if (type === 'error') icon = '❌';
+
+                toast.innerHTML = `
+                    <span>${icon}</span>
+                    <div style="flex:1;">${message}</div>
+                `;
+
+                container.appendChild(toast);
+
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    toast.style.transform = 'translateX(100%)';
+                    toast.style.transition = 'all 0.3s ease';
+                    setTimeout(() => toast.remove(), 300);
+                }, 3800);
+            }
+        }
+
+        /* ========== 4. CONTROLES Y RENDERIZADO DE UI ========== */
+        class UIService {
+            static currentView = 'dashboard';
+            static currentInvPage = 1;
+            static currentMovPage = 1;
+            static pageSize = 7;
+            static deleteTarget = null; // { type, id }
+
+            static init() {
+                this.bindEvents();
+                this.startClock();
+                this.renderAll();
+            }
+
+            static startClock() {
+                const updateClock = () => {
+                    const now = new Date();
+                    document.getElementById('realtime-clock').innerText = now.toLocaleTimeString('es-MX');
+                };
+                updateClock();
+                setInterval(updateClock, 1000);
+            }
+
+            static bindEvents() {
+                // Navegación Sidebar
+                document.querySelectorAll('.nav-item').forEach(item => {
+                    item.addEventListener('click', (e) => {
+                        const view = e.currentTarget.dataset.view;
+                        this.switchView(view);
+                    });
+                });
+
+                // Toggle Sidebar Móvil
+                document.getElementById('toggle-sidebar').addEventListener('click', () => {
+                    document.getElementById('sidebar').classList.toggle('open');
+                });
+
+                // Toggle Modo Oscuro
+                document.getElementById('theme-toggle').addEventListener('click', () => {
+                    document.body.classList.toggle('dark-mode');
+                    const isDark = document.body.classList.contains('dark-mode');
+                    document.getElementById('theme-icon').innerText = isDark ? '☀️' : '🌙';
+                    document.getElementById('theme-text').innerText = isDark ? 'Claro' : 'Oscuro';
+                    localStorage.setItem('medInventoryTheme', isDark ? 'dark' : 'light');
+                });
+
+                // Cargar Tema Guardado
+                if (localStorage.getItem('medInventoryTheme') === 'dark') {
+                    document.body.classList.add('dark-mode');
+                    document.getElementById('theme-icon').innerText = '☀️';
+                    document.getElementById('theme-text').innerText = 'Claro';
+                }
+
+                // Cierre de Modales
+                document.querySelectorAll('[data-close-modal]').forEach(btn => {
+                    btn.addEventListener('click', () => this.closeAllModals());
+                });
+
+                // Botón FAB Flotante
+                document.getElementById('fab-add-action').addEventListener('click', () => {
+                    if (this.currentView === 'movements') {
+                        this.openMovementModal();
+                    } else {
+                        this.openProductModal();
+                    }
+                });
+
+                // Búsqueda y Filtros en Vivo
+                document.getElementById('inv-search-input').addEventListener('input', () => { this.currentInvPage = 1; this.renderInventory(); });
+                document.getElementById('inv-filter-category').addEventListener('change', () => { this.currentInvPage = 1; this.renderInventory(); });
+                document.getElementById('inv-filter-stock').addEventListener('change', () => { this.currentInvPage = 1; this.renderInventory(); });
+                document.getElementById('inv-filter-status').addEventListener('change', () => { this.currentInvPage = 1; this.renderInventory(); });
+
+                document.getElementById('mov-search-input').addEventListener('input', () => { this.currentMovPage = 1; this.renderMovements(); });
+                document.getElementById('mov-filter-type').addEventListener('change', () => { this.currentMovPage = 1; this.renderMovements(); });
+
+                // Formularios Submit
+                document.getElementById('form-product').addEventListener('submit', (e) => this.handleProductSubmit(e));
+                document.getElementById('form-movement').addEventListener('submit', (e) => this.handleMovementSubmit(e));
+                document.getElementById('form-category').addEventListener('submit', (e) => this.handleCategorySubmit(e));
+                document.getElementById('form-supplier').addEventListener('submit', (e) => this.handleSupplierSubmit(e));
+
+                // Abrir Modales Creación
+                document.getElementById('btn-open-create-product').addEventListener('click', () => this.openProductModal());
+                document.getElementById('btn-open-create-movement').addEventListener('click', () => this.openMovementModal());
+                document.getElementById('btn-open-create-category').addEventListener('click', () => this.openModal('modal-category'));
+                document.getElementById('btn-open-create-supplier').addEventListener('click', () => this.openModal('modal-supplier'));
+
+                // Simulador Escenario
+                document.getElementById('btn-run-simulation').addEventListener('click', () => this.runSimulation());
+
+                // Confirmación Eliminar
+                document.getElementById('btn-execute-delete').addEventListener('click', () => this.executeDelete());
+
+                // Restablecer Datos Demo
+                document.getElementById('btn-reset-demo-data').addEventListener('click', () => {
+                    if (confirm("¿Seguro que deseas restablecer todos los datos a la demostración inicial?")) {
+                        DataService.resetDB();
+                        ToastService.show("Datos restablecidos correctamente.", "info");
+                        this.renderAll();
+                    }
+                });
+
+                // Exportar / Importar JSON
+                document.getElementById('btn-export-json').addEventListener('click', () => this.exportJSON());
+                document.getElementById('btn-import-trigger').addEventListener('click', () => document.getElementById('import-file-input').click());
+                document.getElementById('import-file-input').addEventListener('change', (e) => this.importJSON(e));
+
+                // Atajos de Teclado
+                document.addEventListener('keydown', (e) => {
+                    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') {
+                        if (e.key === 'Escape') this.closeAllModals();
+                        return;
+                    }
+                    if (e.key === 'Escape') this.closeAllModals();
+                    if (e.key === 'n' || e.key === 'N') {
+                        e.preventDefault();
+                        this.switchView('inventory');
+                        this.openProductModal();
+                    }
+                    if (e.key === 'm' || e.key === 'M') {
+                        e.preventDefault();
+                        this.switchView('movements');
+                        this.openMovementModal();
+                    }
+                    if (e.ctrlKey && (e.key === 'f' || e.key === 'F')) {
+                        e.preventDefault();
+                        if (this.currentView === 'inventory') document.getElementById('inv-search-input').focus();
+                        if (this.currentView === 'movements') document.getElementById('mov-search-input').focus();
+                    }
+                });
+            }
+
+            static switchView(viewId) {
+                this.currentView = viewId;
+                document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
+                document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
+
+                const activeSection = document.getElementById(`view-${viewId}`);
+                const activeNav = document.querySelector(`.nav-item[data-view="${viewId}"]`);
+
+                if (activeSection) activeSection.classList.add('active');
+                if (activeNav) activeNav.classList.add('active');
+
+                // Actualizar título header
+                const titles = {
+                    dashboard: "Dashboard de Control",
+                    inventory: "Gestión de Inventario Clínico",
+                    movements: "Movimientos de Entrada / Salida",
+                    categories: "Categorías de Mobiliario",
+                    suppliers: "Directorio de Proveedores",
+                    reports: "Reportes y Análisis"
+                };
+                document.getElementById('header-section-title').innerText = titles[viewId] || "MediStock";
+
+                // Cerrar sidebar móvil al cambiar
+                document.getElementById('sidebar').classList.remove('open');
+
+                this.renderAll();
+            }
+
+            static renderAll() {
+                this.populateDropdowns();
+                this.renderDashboard();
+                this.renderInventory();
+                this.renderMovements();
+                this.renderCategories();
+                this.renderSuppliers();
+                this.renderReports();
+            }
+
+            static populateDropdowns() {
+                const categories = DataService.getCategories();
+                const suppliers = DataService.getSuppliers();
+                const products = DataService.getProducts();
+
+                // Selects Categorías
+                const catInvFilter = document.getElementById('inv-filter-category');
+                const catProdForm = document.getElementById('prod-category');
+                
+                catInvFilter.innerHTML = '<option value="">Todas las Categorías</option>' + 
+                    categories.map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`).join('');
+                
+                catProdForm.innerHTML = categories.map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`).join('');
+
+                // Selects Proveedores
+                const supProdForm = document.getElementById('prod-supplier');
+                supProdForm.innerHTML = suppliers.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+
+                // Select Movimientos / Simulador
+                const movProdForm = document.getElementById('mov-product-id');
+                const simProdSelect = document.getElementById('sim-product-select');
+                const prodOptions = products.map(p => `<option value="${p.id}">${p.id} - ${p.name} (Stock: ${p.stock})</option>`).join('');
+
+                movProdForm.innerHTML = prodOptions;
+                simProdSelect.innerHTML = prodOptions;
+            }
+
+            /* ========== RENDER 1. DASHBOARD ========== */
+            static renderDashboard() {
+                const products = DataService.getProducts();
+                const movements = DataService.getMovements();
+
+                // Métricas
+                const totalProducts = products.length;
+                const totalValue = products.reduce((acc, p) => acc + (p.price * p.stock), 0);
+                const lowStockProds = products.filter(p => p.stock <= p.minStock);
+                
+                document.getElementById('dash-total-products').innerText = totalProducts;
+                document.getElementById('dash-total-value').innerText = `$${totalValue.toLocaleString('en-US', {minimumFractionDigits: 2})}`;
+                document.getElementById('dash-low-stock').innerText = lowStockProds.length;
+                document.getElementById('dash-total-movements').innerText = movements.length;
+
+                // Indicador Header
+                document.getElementById('header-low-stock-count').innerText = lowStockProds.length;
+
+                // Chart CSS Top 5 Productos con más stock
+                const sortedProducts = [...products].sort((a, b) => b.stock - a.stock).slice(0, 5);
+                const maxStock = sortedProducts[0] ? sortedProducts[0].stock : 1;
+
+                const chartContainer = document.getElementById('dash-top-products-chart');
+                if (sortedProducts.length === 0) {
+                    chartContainer.innerHTML = '<div class="empty-state"><p>No hay productos registrados</p></div>';
+                } else {
+                    chartContainer.innerHTML = sortedProducts.map(p => {
+                        const pct = Math.round((p.stock / maxStock) * 100);
+                        return `
+                            <div class="bar-item">
+                                <div class="bar-label-group">
+                                    <span class="bar-label-name" title="${p.name}">${p.name}</span>
+                                    <strong>${p.stock} unids.</strong>
+                                </div>
+                                <div class="bar-track">
+                                    <div class="bar-fill" style="width: ${pct}%;"></div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+
+                // Lista 5 Últimos Movimientos
+                const recentMovs = movements.slice(0, 5);
+                const movContainer = document.getElementById('dash-recent-movements');
+                
+                if (recentMovs.length === 0) {
+                    movContainer.innerHTML = '<div class="empty-state"><p>No hay movimientos registrados</p></div>';
+                } else {
+                    movContainer.innerHTML = recentMovs.map(m => {
+                        const product = products.find(p => p.id === m.productId);
+                        const isEntry = m.type === 'Entrada';
+                        return `
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.65rem 0; border-bottom: 1px solid var(--border-color);">
+                                <div>
+                                    <strong style="font-size: 0.88rem; display: block;">${product ? product.name : 'Producto Eliminado'}</strong>
+                                    <small style="color: var(--text-muted);">${m.date} - ${m.responsible || 'Sistema'}</small>
+                                </div>
+                                <span class="badge ${isEntry ? 'badge-success' : 'badge-danger'}">
+                                    ${isEntry ? '➕' : '➖'} ${m.quantity}
+                                </span>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+
+            /* ========== RENDER 2. INVENTARIO ========== */
+            static renderInventory() {
+                const products = DataService.getProducts();
+                const categories = DataService.getCategories();
+
+                const search = document.getElementById('inv-search-input').value.toLowerCase().trim();
+                const catFilter = document.getElementById('inv-filter-category').value;
+                const stockFilter = document.getElementById('inv-filter-stock').value;
+                const statusFilter = document.getElementById('inv-filter-status').value;
+
+                let filtered = products.filter(p => {
+                    const matchSearch = p.name.toLowerCase().includes(search) || p.id.toLowerCase().includes(search);
+                    const matchCat = catFilter ? p.categoryId === catFilter : true;
+                    const matchStatus = statusFilter ? p.status === statusFilter : true;
+                    
+                    let matchStock = true;
+                    if (stockFilter === 'normal') matchStock = p.stock > p.minStock;
+                    if (stockFilter === 'low') matchStock = p.stock <= p.minStock && p.stock > 2;
+                    if (stockFilter === 'critical') matchStock = p.stock <= 2;
+
+                    return matchSearch && matchCat && matchStatus && matchStock;
+                });
+
+                // Paginación
+                const totalPages = Math.ceil(filtered.length / this.pageSize) || 1;
+                if (this.currentInvPage > totalPages) this.currentInvPage = totalPages;
+
+                const start = (this.currentInvPage - 1) * this.pageSize;
+                const paginated = filtered.slice(start, start + this.pageSize);
+
+                const tbody = document.getElementById('inventory-table-body');
+                
+                if (paginated.length === 0) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="7">
+                                <div class="empty-state">
+                                    <div class="empty-icon">🛏️</div>
+                                    <h4>No se encontraron productos</h4>
+                                    <p>Intente ajustando los filtros o agregue un nuevo mobiliario al inventario.</p>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                } else {
+                    const fragment = document.createDocumentFragment();
+                    paginated.forEach(p => {
+                        const cat = categories.find(c => c.id === p.categoryId) || { name: 'S/C', icon: '📦' };
+                        
+                        let stockBadgeClass = 'badge-success';
+                        let stockText = `${p.stock} unids.`;
+                        if (p.stock <= p.minStock) stockBadgeClass = 'badge-warning';
+                        if (p.stock <= 2) {
+                            stockBadgeClass = 'badge-danger';
+                            stockText += ' ⚠️ Crítico';
+                        }
+
+                        const tr = document.createElement('tr');
+                        tr.innerHTML = `
+                            <td><strong>${p.id}</strong></td>
+                            <td>
+                                <div style="font-weight: 600;">${p.name}</div>
+                                <small style="color: var(--text-muted);">${p.description ? p.description.substring(0, 45) + '...' : ''}</small>
+                            </td>
+                            <td>${cat.icon} ${cat.name}</td>
+                            <td><strong>$${parseFloat(p.price).toFixed(2)}</strong></td>
+                            <td><span class="badge ${stockBadgeClass}">${stockText}</span></td>
+                            <td><span class="badge ${p.status === 'Activo' ? 'badge-info' : 'badge-secondary'}">${p.status}</span></td>
+                            <td style="text-align: right;">
+                                <button class="btn-icon-only" title="Registrar Movimiento Rápido" onclick="UIService.quickMovement('${p.id}')">📦</button>
+                                <button class="btn-icon-only" title="Editar" onclick="UIService.openProductModal('${p.id}')">✏️</button>
+                                <button class="btn-icon-only" title="Eliminar" onclick="UIService.confirmDelete('product', '${p.id}', '${p.name}')">🗑️</button>
+                            </td>
+                        `;
+                        fragment.appendChild(tr);
+                    });
+                    tbody.innerHTML = '';
+                    tbody.appendChild(fragment);
+                }
+
+                // Renderizar controles de paginación
+                this.renderPagination('inventory-pagination', totalPages, this.currentInvPage, (page) => {
+                    this.currentInvPage = page;
+                    this.renderInventory();
+                });
+            }
+
+            /* ========== RENDER 3. MOVIMIENTOS ========== */
+            static renderMovements() {
+                const movements = DataService.getMovements();
+                const products = DataService.getProducts();
+
+                const search = document.getElementById('mov-search-input').value.toLowerCase().trim();
+                const typeFilter = document.getElementById('mov-filter-type').value;
+
+                let filtered = movements.filter(m => {
+                    const product = products.find(p => p.id === m.productId);
+                    const prodName = product ? product.name.toLowerCase() : '';
+                    const matchSearch = m.id.toLowerCase().includes(search) || prodName.includes(search) || (m.responsible && m.responsible.toLowerCase().includes(search));
+                    const matchType = typeFilter ? m.type === typeFilter : true;
+                    return matchSearch && matchType;
+                });
+
+                const totalPages = Math.ceil(filtered.length / this.pageSize) || 1;
+                if (this.currentMovPage > totalPages) this.currentMovPage = totalPages;
+
+                const start = (this.currentMovPage - 1) * this.pageSize;
+                const paginated = filtered.slice(start, start + this.pageSize);
+
+                const tbody = document.getElementById('movements-table-body');
+
+                if (paginated.length === 0) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="7">
+                                <div class="empty-state">
+                                    <div class="empty-icon">📦</div>
+                                    <h4>No hay registros de movimientos</h4>
+                                    <p>Realice entradas o salidas para ver el historial aquí.</p>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                } else {
+                    const fragment = document.createDocumentFragment();
+                    paginated.forEach(m => {
+                        const product = products.find(p => p.id === m.productId);
+                        const isEntry = m.type === 'Entrada';
+
+                        const tr = document.createElement('tr');
+                        tr.innerHTML = `
+                            <td><strong>${m.id}</strong></td>
+                            <td>${m.date}</td>
+                            <td><span class="badge ${isEntry ? 'badge-success' : 'badge-danger'}">${isEntry ? '📥 ENTRADA' : '📤 SALIDA'}</span></td>
+                            <td><strong>${product ? product.name : 'Producto Eliminado'}</strong></td>
+                            <td><strong>${m.quantity}</strong></td>
+                            <td>${m.responsible || 'Sistema'}</td>
+                            <td><small>${m.notes || '-'}</small></td>
+                        `;
+                        fragment.appendChild(tr);
+                    });
+                    tbody.innerHTML = '';
+                    tbody.appendChild(fragment);
+                }
+
+                this.renderPagination('movements-pagination', totalPages, this.currentMovPage, (page) => {
+                    this.currentMovPage = page;
+                    this.renderMovements();
+                });
+            }
+
+            /* ========== RENDER 4. CATEGORÍAS ========== */
+            static renderCategories() {
+                const categories = DataService.getCategories();
+                const products = DataService.getProducts();
+
+                const tbody = document.getElementById('categories-table-body');
+                tbody.innerHTML = categories.map(c => {
+                    const count = products.filter(p => p.categoryId === c.id).length;
+                    return `
+                        <tr>
+                            <td style="font-size: 1.5rem;">${c.icon}</td>
+                            <td><strong>${c.name}</strong></td>
+                            <td>${c.description || '-'}</td>
+                            <td><span class="badge badge-info">${count} productos</span></td>
+                            <td style="text-align: right;">
+                                <button class="btn-icon-only" title="Eliminar" onclick="UIService.confirmDelete('category', '${c.id}', '${c.name}')">🗑️</button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            /* ========== RENDER 5. PROVEEDORES ========== */
+            static renderSuppliers() {
+                const suppliers = DataService.getSuppliers();
+                const tbody = document.getElementById('suppliers-table-body');
+
+                tbody.innerHTML = suppliers.map(s => `
+                    <tr>
+                        <td><strong>${s.name}</strong></td>
+                        <td>${s.contact}</td>
+                        <td>
+                            <div>📞 ${s.phone}</div>
+                            <small style="color: var(--text-muted);">✉️ ${s.email}</small>
+                        </td>
+                        <td><span class="badge badge-warning">⏱️ ${s.leadTime} días</span></td>
+                        <td><small>${s.tags || '-'}</small></td>
+                        <td style="text-align: right;">
+                            <button class="btn-icon-only" title="Eliminar" onclick="UIService.confirmDelete('supplier', '${s.id}', '${s.name}')">🗑️</button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+
+            /* ========== RENDER 6. REPORTES ========== */
+            static renderReports() {
+                const products = DataService.getProducts();
+                const categories = DataService.getCategories();
+
+                // Tabla Stock Bajo
+                const lowStock = products.filter(p => p.stock <= p.minStock);
+                const lowTbody = document.getElementById('report-low-stock-tbody');
+
+                if (lowStock.length === 0) {
+                    lowTbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">✅ Todo el inventario se encuentra sobre el stock mínimo.</td></tr>';
+                } else {
+                    lowTbody.innerHTML = lowStock.map(p => {
+                        const reorderQty = (p.minStock * 2) - p.stock;
+                        return `
+                            <tr>
+                                <td><strong>${p.id}</strong></td>
+                                <td>${p.name}</td>
+                                <td><span class="badge badge-danger">${p.stock}</span></td>
+                                <td>${p.minStock}</td>
+                                <td><strong>+${reorderQty > 0 ? reorderQty : p.minStock} unids.</strong></td>
+                            </tr>
+                        `;
+                    }).join('');
+                }
+
+                // Valor por Categoría
+                const catValues = categories.map(c => {
+                    const catProds = products.filter(p => p.categoryId === c.id);
+                    const val = catProds.reduce((acc, p) => acc + (p.price * p.stock), 0);
+                    return { name: c.name, icon: c.icon, value: val };
+                });
+
+                const catValContainer = document.getElementById('report-category-values');
+                catValContainer.innerHTML = catValues.map(cv => `
+                    <div style="display:flex; justify-content:space-between; padding: 0.6rem 0; border-bottom: 1px solid var(--border-color);">
+                        <span>${cv.icon} ${cv.name}</span>
+                        <strong>$${cv.value.toLocaleString('en-US', {minimumFractionDigits: 2})}</strong>
+                    </div>
+                `).join('');
+            }
+
+            /* ========== COMPONENTE COMPARTIDO: PAGINACIÓN ========== */
+            static renderPagination(containerId, totalPages, currentPage, onPageChange) {
+                const container = document.getElementById(containerId);
+                if (!container) return;
+
+                if (totalPages <= 1) {
+                    container.innerHTML = '<div>Mostrando todos los registros</div>';
+                    return;
+                }
+
+                let html = `<div>Página ${currentPage} de ${totalPages}</div><div class="pagination-controls">`;
+                
+                html += `<button class="page-btn" ${currentPage === 1 ? 'disabled' : ''} id="${containerId}-prev">Anterior</button>`;
+                
+                for (let i = 1; i <= totalPages; i++) {
+                    html += `<button class="page-btn ${i === currentPage ? 'active' : ''}" data-page="${i}">${i}</button>`;
+                }
+
+                html += `<button class="page-btn" ${currentPage === totalPages ? 'disabled' : ''} id="${containerId}-next">Siguiente</button>`;
+                html += `</div>`;
+
+                container.innerHTML = html;
+
+                // Eventos
+                container.querySelectorAll('.page-btn[data-page]').forEach(btn => {
+                    btn.addEventListener('click', () => onPageChange(parseInt(btn.dataset.page)));
+                });
+
+                const prevBtn = document.getElementById(`${containerId}-prev`);
+                if (prevBtn) prevBtn.addEventListener('click', () => onPageChange(currentPage - 1));
+
+                const nextBtn = document.getElementById(`${containerId}-next`);
+                if (nextBtn) nextBtn.addEventListener('click', () => onPageChange(currentPage + 1));
+            }
+
+            /* ========== GESTIÓN DE MODALES ========== */
+            static openModal(modalId) {
+                this.closeAllModals();
+                const modal = document.getElementById(modalId);
+                if (modal) modal.classList.add('active');
+            }
+
+            static closeAllModals() {
+                document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('active'));
+            }
+
+            static openProductModal(productId = null) {
+                const form = document.getElementById('form-product');
+                form.reset();
+                
+                if (productId) {
+                    const p = DataService.getProducts().find(prod => prod.id === productId);
+                    if (p) {
+                        document.getElementById('modal-product-title').innerText = "Editar Producto";
+                        document.getElementById('prod-id').value = p.id;
+                        document.getElementById('prod-name').value = p.name;
+                        document.getElementById('prod-category').value = p.categoryId;
+                        document.getElementById('prod-supplier').value = p.supplierId;
+                        document.getElementById('prod-price').value = p.price;
+                        document.getElementById('prod-stock').value = p.stock;
+                        document.getElementById('prod-min-stock').value = p.minStock;
+                        document.getElementById('prod-status').value = p.status;
+                        document.getElementById('prod-desc').value = p.description || '';
+                    }
+                } else {
+                    document.getElementById('modal-product-title').innerText = "Nuevo Producto";
+                    document.getElementById('prod-id').value = "";
+                }
+                this.openModal('modal-product');
+            }
+
+            static openMovementModal() {
+                document.getElementById('form-movement').reset();
+                this.openModal('modal-movement');
+            }
+
+            static quickMovement(productId) {
+                this.openMovementModal();
+                document.getElementById('mov-product-id').value = productId;
+            }
+
+            /* ========== SUBMITS FORMULARIOS ========== */
+            static handleProductSubmit(e) {
+                e.preventDefault();
+                const product = {
+                    id: document.getElementById('prod-id').value || null,
+                    name: document.getElementById('prod-name').value.trim(),
+                    categoryId: document.getElementById('prod-category').value,
+                    supplierId: document.getElementById('prod-supplier').value,
+                    price: parseFloat(document.getElementById('prod-price').value),
+                    stock: parseInt(document.getElementById('prod-stock').value),
+                    minStock: parseInt(document.getElementById('prod-min-stock').value),
+                    status: document.getElementById('prod-status').value,
+                    description: document.getElementById('prod-desc').value.trim()
+                };
+
+                // Validación de nombre único si es nuevo
+                if (!product.id) {
+                    const exists = DataService.getProducts().some(p => p.name.toLowerCase() === product.name.toLowerCase());
+                    if (exists) {
+                        ToastService.show("Ya existe un producto con este nombre.", "error");
+                        return;
+                    }
+                }
+
+                DataService.saveProduct(product);
+                ToastService.show(`Producto ${product.id ? 'actualizado' : 'creado'} con éxito.`, "success");
+                this.closeAllModals();
+                this.renderAll();
+            }
+
+            static handleMovementSubmit(e) {
+                e.preventDefault();
+                const movement = {
+                    productId: document.getElementById('mov-product-id').value,
+                    type: document.getElementById('mov-type').value,
+                    quantity: parseInt(document.getElementById('mov-quantity').value),
+                    responsible: document.getElementById('mov-responsible').value.trim(),
+                    notes: document.getElementById('mov-notes').value.trim()
+                };
+
+                const product = DataService.getProducts().find(p => p.id === movement.productId);
+
+                // Validar stock disponible en salida
+                if (movement.type === 'Salida' && product && movement.quantity > product.stock) {
+                    ToastService.show(`Stock insuficiente. Solo hay ${product.stock} unidades disponibles.`, "error");
+                    return;
+                }
+
+                const result = DataService.addMovement(movement);
+                ToastService.show("Movimiento registrado correctamente.", "success");
+
+                // Notificación inmediata si el stock cae por debajo del mínimo tras la salida
+                if (movement.type === 'Salida' && result.product && result.product.stock <= result.product.minStock) {
+                    setTimeout(() => {
+                        ToastService.show(`⚠️ ALERTA: El producto "${result.product.name}" ha quedado con stock bajo (${result.product.stock} unids).`, "warning");
+                    }, 500);
+                }
+
+                this.closeAllModals();
+                this.renderAll();
+            }
+
+            static handleCategorySubmit(e) {
+                e.preventDefault();
+                const category = {
+                    name: document.getElementById('cat-name').value.trim(),
+                    icon: document.getElementById('cat-icon').value.trim() || '🩺',
+                    description: document.getElementById('cat-desc').value.trim()
+                };
+
+                DataService.saveCategory(category);
+                ToastService.show("Categoría creada con éxito.", "success");
+                this.closeAllModals();
+                this.renderAll();
+            }
+
+            static handleSupplierSubmit(e) {
+                e.preventDefault();
+                const supplier = {
+                    name: document.getElementById('sup-name').value.trim(),
+                    contact: document.getElementById('sup-contact').value.trim(),
+                    phone: document.getElementById('sup-phone').value.trim(),
+                    email: document.getElementById('sup-email').value.trim(),
+                    leadTime: parseInt(document.getElementById('sup-leadtime').value) || 5,
+                    tags: document.getElementById('sup-tags').value.trim()
+                };
+
+                DataService.saveSupplier(supplier);
+                ToastService.show("Proveedor registrado con éxito.", "success");
+                this.closeAllModals();
+                this.renderAll();
+            }
+
+            /* ========== ACCIONES ELIMINAR ========== */
+            static confirmDelete(type, id, name) {
+                this.deleteTarget = { type, id };
+                document.getElementById('confirm-delete-message').innerText = `¿Está seguro de que desea eliminar ${type === 'product' ? 'el producto' : type === 'category' ? 'la categoría' : 'el proveedor'} "${name}"?`;
+                this.openModal('modal-confirm-delete');
+            }
+
+            static executeDelete() {
+                if (!this.deleteTarget) return;
+                const { type, id } = this.deleteTarget;
+
+                try {
+                    if (type === 'product') DataService.deleteProduct(id);
+                    if (type === 'category') DataService.deleteCategory(id);
+                    if (type === 'supplier') DataService.deleteSupplier(id);
+
+                    ToastService.show("Registro eliminado correctamente.", "info");
+                    this.closeAllModals();
+                    this.renderAll();
+                } catch (err) {
+                    ToastService.show(err.message, "error");
+                    this.closeAllModals();
+                }
+            }
+
+            /* ========== SIMULADOR DE ESCENARIO ========== */
+            static runSimulation() {
+                const productId = document.getElementById('sim-product-select').value;
+                const qty = parseInt(document.getElementById('sim-quantity').value) || 1;
+                
+                const product = DataService.getProducts().find(p => p.id === productId);
+                if (!product) return;
+
+                const currentStock = product.stock;
+                const remainingStock = currentStock - qty;
+                const currentValue = currentStock * product.price;
+                const remainingValue = (remainingStock > 0 ? remainingStock : 0) * product.price;
+
+                const resultContainer = document.getElementById('simulation-result');
+                resultContainer.style.display = 'block';
+
+                let statusAlert = `<span class="badge badge-success">Stock Adecuado</span>`;
+                if (remainingStock <= product.minStock) statusAlert = `<span class="badge badge-warning">Quedaría en Stock Bajo</span>`;
+                if (remainingStock <= 0) statusAlert = `<span class="badge badge-danger">AGOTAMIENTO DE STOCK</span>`;
+
+                resultContainer.innerHTML = `
+                    <h4>Resultados de la Simulación</h4>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-top: 0.5rem;">
+                        <div>
+                            <small style="color:var(--text-muted)">Stock Resultante:</small>
+                            <div style="font-size: 1.2rem; font-weight: 700;">${remainingStock} unids.</div>
+                        </div>
+                        <div>
+                            <small style="color:var(--text-muted)">Estado Proyectado:</small>
+                            <div>${statusAlert}</div>
+                        </div>
+                        <div>
+                            <small style="color:var(--text-muted)">Valor en Inventario Post-Venta:</small>
+                            <div style="font-size: 1.2rem; font-weight: 700; color: var(--success-color);">$${remainingValue.toFixed(2)}</div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            /* ========== RESPALDO JSON (IMPORT / EXPORT) ========== */
+            static exportJSON() {
+                const db = DataService.getDB();
+                const jsonStr = JSON.stringify(db, null, 2);
+                const blob = new Blob([jsonStr], { type: "application/json" });
+                const url = URL.createObjectURL(blob);
+                
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `medistock_backup_${new Date().toISOString().split('T')[0]}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                ToastService.show("Respaldo descargado exitosamente.", "success");
+            }
+
+            static importJSON(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const importedData = JSON.parse(e.target.result);
+                        if (importedData.products && importedData.categories) {
+                            DataService.saveDB(importedData);
+                            ToastService.show("Datos importados correctamente.", "success");
+                            this.renderAll();
+                        } else {
+                            throw new Error("Estructura JSON no válida");
+                        }
+                    } catch (err) {
+                        ToastService.show("Error al importar el archivo JSON.", "error");
+                    }
+                };
+                reader.readAsText(file);
+            }
+        }
+
+        // INICIALIZAR APLICACIÓN AL CARGAR DOM
+        document.addEventListener('DOMContentLoaded', () => {
+            UIService.init();
+        });
+    </script>
+</body>
+</html>

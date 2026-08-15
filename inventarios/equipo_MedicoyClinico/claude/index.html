@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MedStock · Control de Inventario Clínico</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ============ SIDEBAR ============ -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-mark"><i class="fa-solid fa-kit-medical"></i></div>
+    <div class="brand-text">
+      <span class="brand-name">MedStock</span>
+      <span class="brand-sub">Inventario clínico</span>
+    </div>
+  </div>
+
+  <nav class="sidebar-nav" aria-label="Navegación principal">
+    <button class="nav-item active" data-view="dashboard" role="tab" aria-selected="true">
+      <i class="fa-solid fa-gauge-high"></i><span>Dashboard</span>
+    </button>
+    <button class="nav-item" data-view="inventario" role="tab" aria-selected="false">
+      <i class="fa-solid fa-boxes-stacked"></i><span>Inventario</span>
+    </button>
+    <button class="nav-item" data-view="categorias" role="tab" aria-selected="false">
+      <i class="fa-solid fa-tags"></i><span>Categorías</span>
+    </button>
+    <button class="nav-item" data-view="ubicaciones" role="tab" aria-selected="false">
+      <i class="fa-solid fa-location-dot"></i><span>Ubicaciones</span>
+    </button>
+    <button class="nav-item" data-view="reportes" role="tab" aria-selected="false">
+      <i class="fa-solid fa-chart-column"></i><span>Reportes</span>
+    </button>
+  </nav>
+
+  <div class="sidebar-footer">
+    <button class="theme-toggle" id="themeToggle" title="Alternar modo oscuro" aria-label="Alternar modo oscuro">
+      <i class="fa-solid fa-moon"></i><span>Modo oscuro</span>
+    </button>
+  </div>
+</aside>
+
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<!-- ============ MAIN ============ -->
+<div class="main-wrap">
+
+  <header class="topbar">
+    <button class="hamburger" id="hamburger" aria-label="Abrir menú">
+      <i class="fa-solid fa-bars"></i>
+    </button>
+    <div class="topbar-title">
+      <h1 id="viewTitle">Dashboard</h1>
+      <p id="viewBreadcrumb" class="breadcrumb">Inicio / Dashboard</p>
+    </div>
+    <div class="topbar-actions">
+      <div class="search-quick">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="text" id="quickSearch" placeholder="Buscar artículo, código..." aria-label="Búsqueda rápida">
+      </div>
+    </div>
+  </header>
+
+  <main class="content" id="content">
+
+    <!-- ===== DASHBOARD VIEW ===== -->
+    <section class="view" id="view-dashboard" aria-labelledby="viewTitle">
+
+      <div id="lowStockBanner" class="banner banner-warning hidden">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <span id="lowStockBannerText"></span>
+        <button class="banner-action" data-view-link="inventario">Ver artículos</button>
+      </div>
+
+      <div class="cards-grid">
+        <div class="stat-card">
+          <div class="stat-icon icon-blue"><i class="fa-solid fa-boxes-stacked"></i></div>
+          <div class="stat-info">
+            <span class="stat-value" id="statTotal">0</span>
+            <span class="stat-label">Total de artículos</span>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon icon-green"><i class="fa-solid fa-circle-check"></i></div>
+          <div class="stat-info">
+            <span class="stat-value" id="statDisponible">0</span>
+            <span class="stat-label">Disponibles</span>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon icon-amber"><i class="fa-solid fa-screwdriver-wrench"></i></div>
+          <div class="stat-info">
+            <span class="stat-value" id="statMantenimiento">0</span>
+            <span class="stat-label">En mantenimiento</span>
+          </div>
+        </div>
+        <div class="stat-card stat-card-alert">
+          <div class="stat-icon icon-red"><i class="fa-solid fa-triangle-exclamation"></i></div>
+          <div class="stat-info">
+            <span class="stat-value" id="statBajo">0</span>
+            <span class="stat-label">Stock bajo</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panels-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Distribución por categoría</h2>
+          </div>
+          <div class="panel-body" id="categoryChart"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Distribución por estado</h2>
+          </div>
+          <div class="panel-body" id="statusChart"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Últimos artículos modificados</h2>
+        </div>
+        <div class="panel-body">
+          <div class="table-scroll">
+            <table class="data-table" id="recentTable">
+              <thead>
+                <tr>
+                  <th>Código</th><th>Nombre</th><th>Categoría</th><th>Estado</th><th>Actualizado</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== INVENTARIO VIEW ===== -->
+    <section class="view hidden" id="view-inventario">
+      <div class="toolbar">
+        <div class="toolbar-filters">
+          <div class="search-box">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" id="invSearch" placeholder="Buscar por nombre, código o descripción..." aria-label="Buscar en inventario">
+          </div>
+          <select id="filterCategoria" aria-label="Filtrar por categoría">
+            <option value="">Todas las categorías</option>
+          </select>
+          <select id="filterEstado" aria-label="Filtrar por estado">
+            <option value="">Todos los estados</option>
+          </select>
+          <select id="filterUbicacion" aria-label="Filtrar por ubicación">
+            <option value="">Todas las ubicaciones</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" id="btnAddItem">
+          <i class="fa-solid fa-plus"></i> Agregar artículo
+        </button>
+      </div>
+
+      <div class="panel">
+        <div class="table-scroll">
+          <table class="data-table sortable" id="invTable">
+            <thead>
+              <tr>
+                <th data-sort="codigo">Código <i class="fa-solid fa-sort"></i></th>
+                <th data-sort="nombre">Nombre <i class="fa-solid fa-sort"></i></th>
+                <th data-sort="categoria">Categoría <i class="fa-solid fa-sort"></i></th>
+                <th data-sort="ubicacion">Ubicación <i class="fa-solid fa-sort"></i></th>
+                <th data-sort="estado">Estado <i class="fa-solid fa-sort"></i></th>
+                <th data-sort="cantidad">Cantidad <i class="fa-solid fa-sort"></i></th>
+                <th data-sort="stockMinimo">Stock mín. <i class="fa-solid fa-sort"></i></th>
+                <th class="col-actions">Acciones</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="empty-state hidden" id="invEmpty">
+          <i class="fa-solid fa-box-open"></i>
+          <p>No se encontraron artículos con estos filtros.</p>
+        </div>
+        <div class="pagination" id="invPagination"></div>
+      </div>
+    </section>
+
+    <!-- ===== CATEGORIAS VIEW ===== -->
+    <section class="view hidden" id="view-categorias">
+      <div class="panel">
+        <div class="panel-header"><h2>Resumen por categoría</h2></div>
+        <div class="panel-body">
+          <div class="cards-grid" id="categoriasGrid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== UBICACIONES VIEW ===== -->
+    <section class="view hidden" id="view-ubicaciones">
+      <div class="panel">
+        <div class="panel-header"><h2>Resumen por ubicación</h2></div>
+        <div class="panel-body">
+          <div class="cards-grid" id="ubicacionesGrid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== REPORTES VIEW ===== -->
+    <section class="view hidden" id="view-reportes">
+      <div class="toolbar no-print">
+        <div></div>
+        <div class="toolbar-actions">
+          <button class="btn btn-secondary" id="btnExportCSV"><i class="fa-solid fa-file-csv"></i> Exportar CSV</button>
+          <button class="btn btn-secondary" id="btnPrint"><i class="fa-solid fa-print"></i> Imprimir</button>
+        </div>
+      </div>
+
+      <div class="print-area" id="printArea">
+        <div class="print-header">
+          <h2><i class="fa-solid fa-kit-medical"></i> MedStock — Reporte de inventario</h2>
+          <p id="reportDate"></p>
+        </div>
+
+        <div class="panels-grid">
+          <div class="panel">
+            <div class="panel-header"><h2>Resumen por categoría</h2></div>
+            <div class="panel-body">
+              <table class="data-table" id="reportCategoriaTable">
+                <thead><tr><th>Categoría</th><th>Artículos</th><th>Unidades</th><th>Stock bajo</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-header"><h2>Resumen por ubicación</h2></div>
+            <div class="panel-body">
+              <table class="data-table" id="reportUbicacionTable">
+                <thead><tr><th>Ubicación</th><th>Artículos</th><th>Unidades</th><th>Stock bajo</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header"><h2>Inventario completo</h2></div>
+          <div class="table-scroll">
+            <table class="data-table" id="reportFullTable">
+              <thead>
+                <tr><th>Código</th><th>Nombre</th><th>Categoría</th><th>Ubicación</th><th>Estado</th><th>Cantidad</th><th>Stock mín.</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="app-footer no-print">
+    <p>Hecho en HTML, CSS y JavaScript · Prototipo MedStock &copy; <span id="year"></span></p>
+  </footer>
+</div>
+
+<!-- ============ MODAL: FORM ============ -->
+<div class="modal-overlay hidden" id="formModalOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="formModalTitle">
+    <div class="modal-header">
+      <h2 id="formModalTitle">Agregar artículo</h2>
+      <button class="modal-close" id="formModalClose" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <form id="itemForm" class="modal-body" novalidate>
+      <input type="hidden" id="fId">
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="fCodigo">Código</label>
+          <input type="text" id="fCodigo" placeholder="Autogenerado si se deja vacío">
+        </div>
+        <div class="form-group">
+          <label for="fNombre">Nombre <span class="req">*</span></label>
+          <input type="text" id="fNombre" required>
+          <span class="field-error" id="err-fNombre">Este campo es obligatorio</span>
+        </div>
+
+        <div class="form-group">
+          <label for="fCategoria">Categoría <span class="req">*</span></label>
+          <select id="fCategoria" required>
+            <option value="">Selecciona una categoría</option>
+          </select>
+          <span class="field-error" id="err-fCategoria">Selecciona una categoría</span>
+        </div>
+        <div class="form-group">
+          <label for="fUbicacion">Ubicación</label>
+          <select id="fUbicacion"></select>
+        </div>
+
+        <div class="form-group">
+          <label for="fMarca">Marca</label>
+          <input type="text" id="fMarca">
+        </div>
+        <div class="form-group">
+          <label for="fModelo">Modelo</label>
+          <input type="text" id="fModelo">
+        </div>
+
+        <div class="form-group">
+          <label for="fSerie">Número de serie</label>
+          <input type="text" id="fSerie">
+        </div>
+        <div class="form-group">
+          <label for="fEstado">Estado</label>
+          <select id="fEstado">
+            <option value="Disponible">Disponible</option>
+            <option value="En uso">En uso</option>
+            <option value="En mantenimiento">En mantenimiento</option>
+            <option value="De baja">De baja</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="fCantidad">Cantidad <span class="req">*</span></label>
+          <input type="number" id="fCantidad" min="0" step="1" required>
+          <span class="field-error" id="err-fCantidad">Ingresa una cantidad válida</span>
+        </div>
+        <div class="form-group">
+          <label for="fStockMinimo">Stock mínimo</label>
+          <input type="number" id="fStockMinimo" min="0" step="1" value="1">
+        </div>
+
+        <div class="form-group">
+          <label for="fFechaCompra">Fecha de compra</label>
+          <input type="date" id="fFechaCompra">
+        </div>
+        <div class="form-group">
+          <label for="fUltimoMantenimiento">Último mantenimiento</label>
+          <input type="date" id="fUltimoMantenimiento">
+        </div>
+
+        <div class="form-group form-group-full">
+          <label for="fNotas">Notas</label>
+          <textarea id="fNotas" rows="3"></textarea>
+        </div>
+      </div>
+    </form>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="formCancel">Cancelar</button>
+      <button class="btn btn-primary" id="formSave"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: DETAIL ============ -->
+<div class="modal-overlay hidden" id="detailModalOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+    <div class="modal-header">
+      <h2 id="detailModalTitle">Detalle del artículo</h2>
+      <button class="modal-close" id="detailModalClose" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body" id="detailModalBody"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="detailClose2">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: CONFIRM DELETE ============ -->
+<div class="modal-overlay hidden" id="confirmModalOverlay">
+  <div class="modal modal-sm" role="alertdialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal-header">
+      <h2 id="confirmModalTitle"><i class="fa-solid fa-triangle-exclamation" style="color:var(--danger)"></i> Eliminar artículo</h2>
+      <button class="modal-close" id="confirmModalClose" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <p id="confirmModalText">¿Seguro que deseas eliminar este artículo? Esta acción no se puede deshacer.</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="confirmCancel">Cancelar</button>
+      <button class="btn btn-danger" id="confirmDelete"><i class="fa-solid fa-trash"></i> Eliminar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ TOASTS ============ -->
+<div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
